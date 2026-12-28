@@ -42,27 +42,28 @@ input[type=range]{width:145px;margin:0;height:18px}
 canvas{display:block;width:100%;height:clamp(170px,24vh,300px)}
 #stripView{position:relative;isolation:isolate}
 #glow{position:absolute;inset:0;height:100%;pointer-events:none;mix-blend-mode:screen;mix-blend-mode:plus-lighter}
-canvas:not(.cylinder) + #glow{display:none}
+canvas:not(.model3d) + #glow{display:none}
+canvas.fixture + #glow{mix-blend-mode:screen}
 #view3d{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;font-weight:600}
 #show3d{appearance:none;cursor:pointer;margin:0;width:30px;height:17px;border-radius:12px;background:#464d60;padding:3px}
 #show3d:before{content:'';display:block;width:11px;height:11px;border-radius:50%;background:#eef1fa}
 #show3d:checked{background:var(--accent)}
 #show3d:checked:before{transform:translateX(13px);background:#15200d}
 #show3d:disabled{opacity:.45;cursor:default}
-canvas.cylinder{height:clamp(220px,36vh,460px);max-height:54cqw}
-#geometry:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:12px 30px;padding:8px 20px 16px}
-#geometry label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;color:var(--soft);font-size:13px}
-#geometry input{width:100%;margin:0}
-#geometry output{min-width:5ch;text-align:right;font:13px monospace;color:#eff1f7}
+canvas.model3d{height:clamp(220px,36vh,460px);max-height:54cqw}
+.geometry:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:12px 30px;padding:8px 20px 16px}
+.geometry label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;color:var(--soft);font-size:13px}
+.geometry input{width:100%;margin:0}
+.geometry output{min-width:5ch;text-align:right;font:13px monospace;color:#eff1f7}
 @container (min-width:521px) and (max-width:800px){
-  #geometry label{grid-template-columns:1fr auto}
-  #geometry input{grid-row:2;grid-column:span 2}
+  .geometry label{grid-template-columns:1fr auto}
+  .geometry input{grid-row:2;grid-column:span 2}
 }
 @container (max-width:520px){
   #stripLength{width:100%}
   #lengthSlider{flex:1}
-  #geometry:not([hidden]){grid-template-columns:1fr;padding:8px 12px 16px}
-  #geometry label{grid-template-columns:12ch 1fr auto}
+  .geometry:not([hidden]){grid-template-columns:1fr;padding:8px 12px 16px}
+  .geometry label{grid-template-columns:12ch 1fr auto}
 }
 #tip{position:absolute;background:black;padding:5px 9px;border-radius:5px;pointer-events:none;font:12px monospace}
 h1{font-size:21px;margin:0;overflow-wrap:anywhere}
@@ -70,10 +71,10 @@ h1{font-size:21px;margin:0;overflow-wrap:anywhere}
 .lower{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:16px}
 .editor{display:flex;flex-direction:column}
 .editor .bar,.params .bar{border-bottom:1px solid var(--line);min-height:54px}
-.languages{display:flex;padding:2px;border-radius:8px;background:#101219;border:1px solid var(--line)}
-.languages button{padding:3px 10px;border:none;background:none;color:var(--soft);font-size:13px;font-weight:600}
-.languages button:hover{color:white}
-.languages [aria-pressed=true]{background:#273128;color:var(--accent)}
+.segmented:not([hidden]){display:flex;padding:2px;border-radius:8px;background:#101219;border:1px solid var(--line)}
+.segmented button{padding:3px 10px;border:none;background:none;color:var(--soft);font-size:13px;font-weight:600}
+.segmented button:hover{color:white}
+.segmented [aria-pressed=true]{background:#273128;color:var(--accent)}
 .pane:not([hidden]){display:flex;flex:1;flex-direction:column;min-width:0}
 #cppError{color:#ffac99;padding:16px;overflow-wrap:anywhere;white-space:pre-wrap;min-height:270px;background:#12151d}
 .link{padding:0;background:none;color:var(--accent);border:none;font-size:13px}
@@ -124,17 +125,26 @@ code,pre{color:var(--accent);white-space:pre-wrap}
 <div id="notice" role="alert"></div>
 <section class="preview">
 <div class="row bar"><h2>Strip preview</h2>
-<label id="view3d"><input id="show3d" type="checkbox" role="switch" aria-controls="geometry" disabled>3D</label>
+<label id="view3d"><input id="show3d" type="checkbox" role="switch" aria-controls="models cylinderControls fixtureControls" disabled>3D</label>
+<div class="segmented" id="models" role="group" aria-label="3D model" hidden>
+  <button id="cylinder" aria-pressed="true" aria-controls="cylinderControls">Cylinder</button>
+  <button id="fixture" aria-pressed="false" aria-controls="fixtureControls">Fixture</button>
+</div>
 <div class="row push" id="stripLength"><label for="lengthSlider">LEDs</label><input id="lengthSlider" type="range" min="1" max="1000" value="240"><input id="lengthBox" aria-label="LED count" type="number" min="1" max="1000" value="240"></div></div>
 <div id="stripView">
 <canvas id="strip" aria-label="Folded LED strip"></canvas>
 <canvas id="glow" aria-hidden="true"></canvas>
 <output id="tip" hidden></output>
 </div>
-<div id="geometry" hidden>
+<div class="geometry" id="cylinderControls" hidden>
   <label title="Diameter as a percentage of cylinder length">Diameter<input id="diameter" aria-label="Diameter" type="range" min="12" max="45" value="23"><output for="diameter"></output></label>
   <label title="Angle from a ring around the cylinder">Strip angle<input id="stripAngle" aria-label="Strip angle" type="range" min="4" max="30" value="9"><output for="stripAngle"></output></label>
   <label>Rotation<input id="rotation" aria-label="Rotation" type="range" min="-180" max="180" value="0"><output for="rotation"></output></label>
+</div>
+<div class="geometry" id="fixtureControls" hidden>
+  <label title="Number of openings between louvers">Bays<input id="bays" aria-label="Bays" type="range" min="4" max="24" value="16"><output for="bays"></output></label>
+  <label>View angle<input id="yaw" aria-label="View angle" type="range" min="0" max="55" value="36"><output for="yaw"></output></label>
+  <label>Elevation<input id="elevation" aria-label="Elevation" type="range" min="25" max="90" value="30"><output for="elevation"></output></label>
 </div>
 <footer><button id="run" class="primary">▶ &nbsp; Run</button><button id="pause">Ⅱ &nbsp; Pause</button><button id="restart">↻ Restart</button><button id="off">■ &nbsp; Off</button><span class="push" id="status">Off</span></footer>
 </section>
@@ -142,7 +152,7 @@ code,pre{color:var(--accent);white-space:pre-wrap}
 <button class="push" id="save">Save</button><button id="copy">Save as…</button><button id="exportBtn">Export</button><button id="rename">Rename</button><button id="remove">Delete</button></div>
 <div class="lower">
 <section class="editor"><div class="row bar">
-<div class="languages" role="group" aria-label="Editor language">
+<div class="segmented" role="group" aria-label="Editor language">
 <button id="jsTab" aria-pressed="true" aria-controls="jsPane">JavaScript</button>
 <button id="cppTab" aria-pressed="false" aria-controls="cppPane">C++</button>
 </div>
@@ -755,22 +765,31 @@ const $ = id => document.getElementById(id);
 const workerURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
 let count=240, pixels=[], points=[], radius, paintPending=false;
 const canvas=$('strip'), ctx=canvas.getContext('2d');
-let cylinder;
+let preview3d,model='cylinder';
 function updateView(){
   const enabled=$('show3d').checked;
-  $('geometry').hidden=!enabled;
+  $('models').hidden=!enabled;
+  for(const button of $('models').children){
+    button.setAttribute('aria-pressed',button.id===model);
+    $(button.id+'Controls').hidden=!enabled||button.id!==model;
+  }
   $('tip').hidden=true;
-  canvas.classList.toggle('cylinder',enabled);
-  canvas.setAttribute('aria-label',enabled?'LED strip around a cylinder':'Folded LED strip');
-  for(const slider of document.querySelectorAll('#geometry input')){
-    const text=slider.value+(slider.id==='diameter'?'%':'°');
+  canvas.classList.toggle('model3d',enabled);
+  canvas.classList.toggle('fixture',enabled&&model==='fixture');
+  const label=model==='fixture'?'LED strip in a louvered light fixture':'LED strip around a cylinder';
+  canvas.setAttribute('aria-label',enabled?label:'Folded LED strip');
+  for(const slider of document.querySelectorAll('.geometry input')){
+    const text=slider.value+(slider.id==='diameter'?'%':slider.id==='bays'?'':'°');
     slider.nextElementSibling.value=text;
     slider.setAttribute('aria-valuetext',text);
   }
   paint();
 }
 $('show3d').onchange=updateView;
-$('geometry').oninput=updateView;
+for(const button of $('models').children){
+  button.onclick=()=>{model=button.id;updateView()};
+  $(button.id+'Controls').oninput=updateView;
+}
 function paint(){
   if(paintPending)return;
   paintPending=true;
@@ -782,8 +801,10 @@ function paint(){
     }
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,w,h);
-    if(cylinder&&$('show3d').checked){
-      cylinder.draw(ctx,w,h,dpr,pixels,count,+$('diameter').value,+$('stripAngle').value,+$('rotation').value);
+    if(preview3d&&$('show3d').checked){
+      const settings=model==='fixture'?[+$('bays').value,+$('yaw').value,+$('elevation').value]:
+        [+$('diameter').value,+$('stripAngle').value,+$('rotation').value];
+      preview3d.draw(ctx,w,h,dpr,pixels,count,model,...settings);
       return;
     }
     const rows=Math.max(1,Math.ceil(Math.sqrt(count*h/(w*3))));
@@ -816,7 +837,7 @@ function paint(){
 }
 new ResizeObserver(paint).observe(canvas);
 canvas.onmousemove=e=>{
-  const i=cylinder&&$('show3d').checked?cylinder.hitTest(e.offsetX,e.offsetY):
+  const i=preview3d&&$('show3d').checked?preview3d.hitTest(e.offsetX,e.offsetY):
     points.findIndex(([x,y])=>Math.hypot(e.offsetX-x,e.offsetY-y)<=radius+1);
   $('tip').hidden=i<0;
   if(i>=0){
@@ -1127,8 +1148,8 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
 load(presets[0],false);
 document.addEventListener('DOMContentLoaded',()=>{
-  if(typeof CylinderPreview!=='undefined'){
-    cylinder=new CylinderPreview($('glow'));
+  if(typeof StripPreview3D!=='undefined'){
+    preview3d=new StripPreview3D($('glow'));
     $('show3d').disabled=false;
     updateView();
   }else $('view3d').title='Place simulator-3d.js next to simulator.html to enable 3D.';

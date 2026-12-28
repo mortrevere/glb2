@@ -29,19 +29,26 @@ JavaScript compilation, and the page uses inline scripts and styles.
 
 ## 3D preview
 
-Select **3D** beside **Strip preview** to see the strip wrapped around a
-horizontal cylinder. Try **Rainbow wave** to see the path of the strip.
-Pause the effect and use **Rotation** to see the LEDs on the far side.
-Move the pointer over a visible LED to check its index and color.
+Turn on **3D** beside **Strip preview** and choose **Cylinder** or **Fixture**.
+Try **Rainbow wave** to see how colors travel along the strip. Switching
+models and adjusting the view preserve the current frame and playback state.
+
+**Fixture** places a straight strip in the bottom of a white reflector.
+Light spreads through the grille and tints the crossbars. LEDs close to a
+crossbar illuminate both neighboring openings. Hover along the center of the
+grille to inspect the index and color of the LED underneath.
+
+- **Bays** sets the number of openings between crossbars (16 by default).
+- **View angle** turns the fixture in the horizontal plane.
+- **Elevation** raises the camera. Set it to 90° for a view from above.
+
+**Cylinder** wraps the strip around a horizontal cylinder. Hover over a
+visible LED to check its index and color.
 
 - **Diameter** sets the cylinder diameter as a percentage of its length.
 - **Strip angle** measures the slope from a ring around the cylinder.
   Increase the angle to put more space between turns.
-- **Rotation** turns the cylinder around its long axis.
-
-The preview distributes the selected number of LEDs evenly along the wrap.
-Switching views or adjusting these three sliders keeps the current frame
-and playback state. These settings only affect the preview.
+- **Rotation** turns the cylinder around its long axis to reveal the far side.
 
 ## What runs each step
 
