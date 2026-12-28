@@ -67,6 +67,8 @@ delay(speed);
 Use `print("Step", frame, "First LED", leds[0]);` anywhere in your code.
 Each call prints one line, with spaces between values. Arrays and objects
 are captured when printed. Each muted loop marker starts a new frame.
+Uncheck **Show loop markers** to hide existing markers and stop logging new
+ones. The console continues to show `print` output.
 Pause to read, or scroll up to stop following new output. Clear removes
 the history without restarting the effect. Restarting clears the console.
 
@@ -106,7 +108,38 @@ the selected preset's saved source and settings. Built-ins always save as copies
 Named colors follow controller.py. BLACK, RED, GREEN, BLUE, CYAN, PURPLE and
 WHITE use full channels. YELLOW is #ff7f00, ORANGE is #ff2500 and PINK is #ff3232.
 
-## Sharing and translation
+## Arduino C++ sketch
+
+1. Select **C++** next to **Reset code**. You can do this while playback is off.
+2. Check the LED count and parameter values. The sketch updates when you change them.
+3. Copy the sketch into the Arduino IDE. Install FastLED and select your ESP32 board.
+4. Check the data pin and LED type before you upload. The sketch uses pin 25
+   and NEOPIXEL LEDs, as in the GLB2 hardware sketches.
+
+The C++ view is read-only. Select **JavaScript** to edit the effect.
+Run, Save and Export always use JavaScript. The translator reads the code
+without running it. It converts controls to their current values and uses
+the defaults for missing or invalid settings. The sketch runs one effect
+and does not include Wi-Fi or controller code.
+
+The translator supports all built-in presets and the example above. Use
+`const` or `let` with an initial value, boolean conditions, `if` and `else`,
+ternary expressions and simple `for` loops. Use literal arguments for controls.
+Keep each variable and state field to one type. Use `state.x ?? 0` for a
+first read or initialize the field with `state.x ??= 0;`.
+
+The translator supports the drawing helpers and common `Math` functions
+such as `floor`, `ceil` and `sin`. It omits simulator `print` output.
+Custom functions, general arrays and most JavaScript APIs are outside its
+scope. If translation fails, check the indicated JavaScript line. You can
+still run the preset in the simulator.
+
+Each loop calls `FastLED.show()` once. The last `delay` in the step sets
+the wait after display. The sketch rounds the wait to whole milliseconds.
+Random choices, physical timing and brightness can differ from the preview.
+The sketch ignores writes outside the strip. The simulator reports an error.
+
+## Sharing
 
 Local storage key `glb2.presets.v1` contains an array of personal presets with
 name, code and values. Export wraps one preset with a version field. For example,
@@ -120,11 +153,10 @@ name, code and values. Export wraps one preset with a version field. For example
 }
 ```
 
-Use the declarations for types, ranges and defaults. Use exported values for
-the chosen settings. The strip length is a preview setting. Map `count` to
-NUM_LEDS on hardware. Preserve step order, integer index rounding, persistent
-state and delay after display. The JS runtime uses floating-point numbers and
-standard HSV. FastLED rounding, brightness and physical timing can differ.
+The JSON file stores the JavaScript and settings. The strip length stays in
+the preview. The C++ sketch uses the current strip length for `NUM_LEDS`.
+
+## Preset sources
 
 | Preset | Source | Simulation choices |
 | --- | --- | --- |
@@ -135,8 +167,18 @@ standard HSV. FastLED rounding, brightness and physical timing can differ.
 | Column rotate | E | Paint every seventh LED and a moving highlight. Merge the two scan orders and keep writes in range. |
 | Rencontre | r | Advance from both ends, flash white, then clear. Expose movement and flash times separately from the original packed bytes. |
 | Strobe | Python strobe | Alternate visible color and blackout continuously, with adjustable durations. |
+| Color bands | Simulator | Move alternating bands of two colors. Adjust the width in LEDs. |
+| Three comets | Simulator | Space three colored lights around the strip. Adjust Fade to change the trail length. |
+| Rainbow wave | Simulator | Move a rainbow along the strip. Choose how many rainbows to show and reverse the direction. |
 
-The initial red matches the firmware. Timing and fade choices draw on the
-recorded sequences and development sketch. Each effect owns its color control.
-The simulator does not replay group commands, emulate networking, generate C++,
+The single-color presets start with the same red as the firmware. Timing and
+fade choices draw on the recorded sequences and development sketch.
+The simulator does not replay group commands, emulate networking,
 or include the unfinished split effect or unused dimmer.
+
+## Test the translator
+
+Run `node --test tests/simulator.test.js` with Node.js 18 or later.
+If a C++ compiler is available as `c++` or via `CXX`, the tests compile
+the sketches with a FastLED test stand-in. They compare 60 frames of LED
+colors and delays with the simulator for each effect.

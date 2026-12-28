@@ -46,6 +46,12 @@ h1{font-size:21px;margin:0;overflow-wrap:anywhere}
 .lower{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:16px}
 .editor{display:flex;flex-direction:column}
 .editor .bar,.params .bar{border-bottom:1px solid var(--line);min-height:54px}
+.languages{display:flex;padding:2px;border-radius:8px;background:#101219;border:1px solid var(--line)}
+.languages button{padding:3px 10px;border:none;background:none;color:var(--soft);font-size:13px;font-weight:600}
+.languages button:hover{color:white}
+.languages [aria-pressed=true]{background:#273128;color:var(--accent)}
+.pane:not([hidden]){display:flex;flex:1;flex-direction:column;min-width:0}
+#cppError{color:#ffac99;padding:16px;overflow-wrap:anywhere;white-space:pre-wrap;min-height:270px;background:#12151d}
 .link{padding:0;background:none;color:var(--accent);border:none;font-size:13px}
 .CodeMirror,textarea{flex:1;background:#12151d;color:#e4e6f0;font:14px/1.75 monospace;min-height:270px;max-height:60vh;width:100%;border:none}
 textarea{padding:15px}
@@ -54,7 +60,8 @@ textarea{padding:15px}
 .CodeMirror .CodeMirror-lines{padding:14px 0}
 .CodeMirror .CodeMirror-cursor{border-color:white}
 .CodeMirror .CodeMirror-selected{background:#37435d!important}
-.cm-s-default .cm-keyword,.cm-s-default .cm-atom{color:#cc9eff}
+.cm-s-default .cm-keyword,.cm-s-default .cm-atom,.cm-s-default .cm-meta{color:#cc9eff}
+.cm-s-default .cm-type,.cm-s-default .cm-builtin{color:#85dfff}
 .cm-s-default .cm-string{color:#bcf978}
 .cm-s-default .cm-number{color:#ffb881}
 .cm-s-default .cm-def,.cm-s-default .cm-variable-2{color:#85dfff}
@@ -72,8 +79,10 @@ code,pre{color:var(--accent);white-space:pre-wrap}
 @media(max-width:980px){main{grid-template-columns:190px minmax(0,1fr)}.lower{display:flex;flex-direction:column-reverse}article{padding:12px}}
 @media(max-width:700px){main{display:block}aside{min-height:0;border:none;padding:12px}aside div{display:flex;overflow:auto}aside button{white-space:nowrap;width:auto}aside hr{margin:8px}aside h2{padding-bottom:3px}aside #newPreset,aside #importBtn{display:inline-flex}header{padding:0 12px}.bar,footer{padding:10px}button{padding:6px 8px}input[type=range]{width:100px}}
 #consoleBar{border-top:1px solid var(--line);min-height:0;padding:9px 18px}
+#consoleBar label{display:flex;align-items:center;gap:6px;color:var(--soft);font-size:13px;cursor:pointer}
 #logs{height:142px;overflow:auto;background:#101219;padding:8px 16px;font:13px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 #logs .loop{color:#9299af;font-size:12px}
+#logs.hideLoops .loop{display:none}
 </style>
 <header>
 <svg width="32" height="32" viewBox="0 0 32 32" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"><path d="M3 14v4M10 6v20M17 11v10M24 3v26M31 14v4"/></svg>
@@ -97,10 +106,19 @@ code,pre{color:var(--accent);white-space:pre-wrap}
 <div class="row title"><div><h1 id="name"></h1><div id="description" class="muted"></div></div>
 <button class="push" id="save">Save</button><button id="copy">Save as…</button><button id="exportBtn">Export</button><button id="rename">Rename</button><button id="remove">Delete</button></div>
 <div class="lower">
-<section class="editor"><div class="row bar"><h2>JavaScript</h2><small id="dirty"></small><button class="push link" id="reset">Reset code</button></div>
-<textarea id="source" aria-label="JavaScript editor" spellcheck="false"></textarea>
+<section class="editor"><div class="row bar">
+<div class="languages" role="group" aria-label="Editor language">
+<button id="jsTab" aria-pressed="true" aria-controls="jsPane">JavaScript</button>
+<button id="cppTab" aria-pressed="false" aria-controls="cppPane">C++</button>
+</div>
+<small id="readOnly" hidden>Read only</small><small id="dirty"></small><button class="push link" id="reset">Reset code</button></div>
+<div class="pane" id="jsPane"><textarea id="source" aria-label="JavaScript editor" spellcheck="false"></textarea></div>
+<div class="pane" id="cppPane" hidden><textarea id="cpp" aria-label="Arduino C++ sketch" readonly spellcheck="false"></textarea></div>
+<div id="cppError" role="alert" hidden></div>
 <div id="err" role="alert"></div>
-<div class="row bar" id="consoleBar"><h2>Console</h2><button class="push link" id="clearLogs">Clear</button></div>
+<div class="row bar" id="consoleBar"><h2>Console</h2>
+<label><input id="showLoops" type="checkbox" checked>Show loop markers</label>
+<button class="push link" id="clearLogs">Clear</button></div>
 <div id="logs" tabindex="0" aria-label="Console output">Try print("Step", frame) in your code.</div></section>
 <section class="params"><div class="row bar"><h2>Parameters</h2><button class="link push" id="defaults">Defaults</button></div><div id="controls"></div></section>
 </div>
@@ -113,6 +131,9 @@ const speed = slider("Delay", 20, 1, 255);
 fade(40);
 leds[frame % count] = color;
 delay(speed);</pre>
+<h3>Arduino sketch</h3>
+<p>Select C++ to see a read-only FastLED sketch for pin 25. The sketch uses the current LED count and parameter values. Edit JavaScript to change the effect. Run, Save and Export always use JavaScript.</p>
+<p>The translator supports the built-in effects and simple loops and conditions. Use literal values for control arguments. If translation fails, you can still run the JavaScript.</p>
 <h3>Controls</h3>
 <p>Use unique labels at the top of your code. Sliders take a default, minimum, maximum and optional step.</p>
 <pre>const size = slider("Size", 2, 1, 10);
@@ -128,9 +149,9 @@ const mode = select("Mode", ["Left", "Right"]);</pre>
 </dialog>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
-<script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+<script id="simulatorCore">
 'use strict';
-const $ = id => document.getElementById(id);
 const colorLine = 'const color = colorPicker("Color", "#ff0000");';
 const motion = (ms,fade) => colorLine + '\nconst speed = slider("Delay (ms)", '+ms+', 1, 255);\nconst amount = slider("Fade", '+fade+', 0, 255);\n\n';
 const presets = [
@@ -189,12 +210,429 @@ if (frame % 2 === 0) {
   clear();
   delay(off);
 }`],
- ['Blackout','Turn off every LED.','clear();']
+ ['Blackout','Turn off every LED.','clear();'],
+ ['Color bands','Two colors move along the strip in alternating bands.',`const first = colorPicker("First color", "#ff4078");
+const second = colorPicker("Second color", "#00d4ce");
+const width = slider("Band width", 12, 1, 60);
+const speed = slider("Delay (ms)", 60, 10, 250);
+
+for (let i = 0; i < count; i++) {
+  const band = Math.floor((i + frame) / width);
+  leds[i] = band % 2 === 0 ? first : second;
+}
+delay(speed);`],
+ ['Three comets','Three colors chase each other and leave fading trails.',`const first = colorPicker("First comet", "#ff7520");
+const second = colorPicker("Second comet", "#45ff8a");
+const third = colorPicker("Third comet", "#9060ff");
+const amount = slider("Fade", 24, 1, 255);
+const speed = slider("Delay (ms)", 20, 1, 250);
+
+fade(amount);
+leds[wrap(frame)] = first;
+leds[wrap(frame + Math.floor(count / 3))] = second;
+leds[wrap(frame + Math.floor(2 * count / 3))] = third;
+delay(speed);`],
+ ['Rainbow wave','A continuous rainbow flows along the strip.',`const waves = slider("Rainbows", 1, 1, 8);
+const reverse = toggle("Reverse", false);
+const speed = slider("Delay (ms)", 25, 1, 250);
+
+const shift = reverse ? -frame : frame;
+for (let i = 0; i < count; i++) {
+  const hue = 360 * waves * i / count - shift;
+  leds[i] = hsv(hue, 100, 100);
+}
+delay(speed);`]
 ].map(([name,description,code])=>({name,description,code,values:{}}));
+const colors={BLACK:'#000000',WHITE:'#ffffff',RED:'#ff0000',GREEN:'#00ff00',BLUE:'#0000ff',YELLOW:'#ff7f00',ORANGE:'#ff2500',CYAN:'#00ffff',PURPLE:'#ff00ff',PINK:'#ff3232'};
+const hex=v=>typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v);
+// Use the same defaults and validation for the preview and the static sketch.
+function controlAPI(controls,values){
+  function control(type,label,initial,extra={},valid=()=>true){
+    if(typeof label!=='string'||!label.trim()||Object.hasOwn(controls,label)) throw Error('Use a unique, nonempty control label: '+label);
+    if(!valid(initial)) throw Error('Invalid default for '+label);
+    const value=Object.hasOwn(values,label)&&valid(values[label])?values[label]:initial;
+    controls[label]={type,label,value,...extra};
+    return value;
+  }
+  return {
+    slider:(label,d,min,max,step=1)=>control('number',label,d,{min,max,step},v=>[min,max,step,v].every(Number.isFinite)&&step>0&&v>=min&&v<=max),
+    colorPicker:(label,d)=>control('color',label,d,{},hex),
+    toggle:(label,d)=>control('checkbox',label,d,{},v=>typeof v==='boolean'),
+    select:(label,options)=>control('select',label,options[0],{options},v=>Array.isArray(options)&&options.every(o=>typeof o==='string')&&options.includes(v)),
+  };
+}
+// Parse a small subset of JavaScript. Never run preset code to generate a sketch.
+function tokenize(source){
+  const pattern=/\s+|\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\["'\\])*"|'(?:[^'\\\n]|\\["'\\])*'|[a-zA-Z_]\w*|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|===|!==|\?\?=?|\+\+|--|&&|\|\||[=!<>+*/%-]=|./gy;
+  const tokens=[];
+  let line=1;
+  for(const [text] of source.replace(/\r\n?|[\u2028\u2029]/g,'\n').matchAll(pattern)){
+    if(!/^\s|^\/[/\*]/.test(text))tokens.push({text,line});
+    line+=text.split('\n').length-1;
+  }
+  tokens.push({text:'',line});
+  return tokens;
+}
+
+const cppHelpers={
+  pixel:`CRGB& pixelAt(double index) {
+  // Ignore invalid indices without writing outside the strip.
+  static CRGB unused;
+  if (!(index >= 0 && index < NUM_LEDS && index == floor(index))) return unused;
+  return leds[(int)index];
+}`,
+  fade:`void fadeStrip(double amount) {
+  double scale = (255.0 - fmin(255.0, fmax(0.0, amount))) / 255.0;
+  for (int i = 0; i < NUM_LEDS; i++) {
+    leds[i].r *= scale;
+    leds[i].g *= scale;
+    leds[i].b *= scale;
+  }
+}`,
+  wrap:`double wrapIndex(double i) {
+  return fmod(fmod(i, NUM_LEDS) + NUM_LEDS, NUM_LEDS);
+}`,
+  random:`double randomBetween(double low, double high) {
+  double fraction = random(16777216L) / 16777216.0;
+  return floor(low + fraction * (high - low));
+}`,
+  rgb:`uint8_t channelByte(double value) {
+  return (uint8_t)floor(fmin(255.0, fmax(0.0, value)) + 0.5);
+}
+
+CRGB makeRGB(double r, double g, double b) {
+  return CRGB(channelByte(r), channelByte(g), channelByte(b));
+}`,
+  hsv:`CRGB makeHSV(double hue, double saturation, double brightness) {
+  double h = fmod(fmod(hue, 360.0) + 360.0, 360.0) / 60.0;
+  double s = fmin(100.0, fmax(0.0, saturation)) / 100.0;
+  double v = 255.0 * fmin(100.0, fmax(0.0, brightness)) / 100.0;
+  auto channel = [=](double n) {
+    double k = fmod(n + h, 6.0);
+    return v * (1.0 - s * fmin(1.0, fmax(0.0, fmin(k, 4.0 - k))));
+  };
+  return makeRGB(channel(5), channel(3), channel(1));
+}`
+};
+
+function transpile(source,settings,ledCount){
+  const tokens=tokenize(source);
+  const controls=controlAPI(Object.create(null),settings);
+  const helpers=new Set(), state=new Map(), used=new Set();
+  const math={floor:'floor',ceil:'ceil',abs:'fabs',sqrt:'sqrt',sin:'sin',cos:'cos',tan:'tan',trunc:'trunc',min:'fmin',max:'fmax',pow:'pow',round:'floor'};
+  const arity={randomIndex:0,random:2,wrap:1,rgb:3,hsv:3,delay:1,fade:1,clear:0,fill:1};
+  let locals=new Map(), initialized=new Set(), pos=0, indent='  ';
+  const peek=()=>tokens[pos].text;
+  function fail(message){throw Error('Line '+tokens[pos].line+' · '+message)}
+  function take(text){
+    if(peek()!==text)return false;
+    pos++;
+    return true;
+  }
+  function expect(text){
+    if(!take(text))fail('Expected "'+text+'". Found '+(peek()||'the end of the code')+'.');
+  }
+  function identifier(){
+    if(!/^[a-zA-Z_]\w*$/.test(peek()))fail('Expected a name. Found '+(peek()||'the end of the code')+'.');
+    return tokens[pos++].text;
+  }
+  const value=(type,code)=>({type,code});
+  function as(expr,type){
+    if(expr.type!==type)fail('Expected '+type+'. Found '+expr.type+'.');
+    return expr.code;
+  }
+  function literal(v){
+    if(typeof v==='number'&&Number.isFinite(v)){
+      const n=String(v);
+      return value('double',/[.e]/.test(n)?n:n+'.0');
+    }
+    if(typeof v==='boolean')return value('bool',String(v));
+    if(hex(v))return value('CRGB','CRGB(0x'+v.slice(1)+')');
+    if(typeof v==='string'&&!/[\x00-\x1f]/.test(v))return value('const char*',JSON.stringify(v).replaceAll('?','\\?'));
+    fail('Use a finite number, boolean or simple string.');
+  }
+  function readLiteral(){
+    if(take('true'))return true;
+    if(take('false'))return false;
+    if(/^["']/.test(peek()))return tokens[pos++].text.slice(1,-1).replace(/\\(.)/g,'$1');
+    if(take('[')){
+      const items=argumentsUntil(']',readLiteral);
+      if(!items.every(s=>typeof s==='string'))fail('Use a list of strings for select().');
+      return items;
+    }
+    const sign=take('-')?-1:1;
+    if(!/^(?:\d|\.\d)/.test(peek())||/^0\d/.test(peek()))fail('Use literal numbers, strings or booleans.');
+    return sign*Number(tokens[pos++].text);
+  }
+  function argumentsUntil(end,parse){
+    const args=[];
+    while(!take(end)){
+      args.push(parse());
+      if(take(end))break;
+      expect(',');
+    }
+    return args;
+  }
+  function call(name){
+    const line=tokens[pos].line;
+    expect('(');
+    if(Object.hasOwn(controls,name)){
+      const args=argumentsUntil(')',readLiteral);
+      const lengths=name==='slider'?[4,5]:[2];
+      if(!lengths.includes(args.length))fail('Check the arguments to '+name+'().');
+      let setting;
+      try{setting=controls[name](...args)}
+      catch(e){throw Error('Line '+line+' · '+e.message)}
+      return literal(setting);
+    }
+    const args=argumentsUntil(')',expression);
+    if(name.startsWith('Math.')&&Object.hasOwn(math,name.slice(5))){
+      const fn=name.slice(5);
+      if(args.length!==(['min','max','pow'].includes(fn)?2:1))fail('Check the arguments to '+name+'().');
+      const numbers=args.map(a=>as(a,'double')).join(', ');
+      return value('double',math[fn]+'('+numbers+(fn==='round'?' + 0.5':'')+')');
+    }
+    if(!Object.hasOwn(arity,name))fail('Cannot translate '+name+'().');
+    if(args.length!==arity[name])fail('Check the arguments to '+name+'().');
+    const params=args.map(a=>as(a,name==='fill'?'CRGB':'double')).join(', ');
+    switch(name){
+      case 'randomIndex':return value('double','double(random(NUM_LEDS))');
+      case 'random':helpers.add('random');return value('double','randomBetween('+params+')');
+      case 'wrap':helpers.add('wrap');return value('double','wrapIndex('+params+')');
+      case 'rgb':helpers.add('rgb');return value('CRGB','makeRGB('+params+')');
+      case 'hsv':helpers.add('rgb');helpers.add('hsv');return value('CRGB','makeHSV('+params+')');
+      case 'delay':return value('void','stepMs = '+params);
+      case 'fade':helpers.add('fade');return value('void','fadeStrip('+params+')');
+      case 'fill':return value('void','fill_solid(leds, NUM_LEDS, '+params+')');
+      case 'clear':return value('void','fill_solid(leds, NUM_LEDS, CRGB(0, 0, 0))');
+    }
+  }
+  function pixel(){
+    expect('[');
+    const index=as(expression(),'double');
+    expect(']');
+    helpers.add('pixel');
+    return value('CRGB','pixelAt('+index+')');
+  }
+  function field(){
+    expect('.');
+    const key=identifier();
+    if(key in Object.prototype)fail('Use another state field name.');
+    return key;
+  }
+  function registerField(key,expr){
+    if(state.has(key))as(expr,state.get(key));
+    state.set(key,expr.type);
+  }
+  function primary(min){
+    if(peek()==='[')fail('The translator only supports arrays of options in select().');
+    if(peek()==='{')fail('The translator does not support object literals.');
+    if(take('(')){
+      const expr=expression();
+      expect(')');
+      return expr;
+    }
+    if(['!','-','+'].includes(peek())){
+      const op=tokens[pos++].text, type=op==='!'?'bool':'double';
+      return value(type,'('+op+as(primary(7),type)+')');
+    }
+    if(/^["'\d.]|^(true|false)$/.test(peek()))return literal(readLiteral());
+    let name=identifier();
+    if(name==='leds')return pixel();
+    if(name==='state'){
+      const key=field();
+      if(min===0&&take('??')){
+        const fallback=expression(3);
+        registerField(key,fallback);
+        return value(fallback.type,'(has_'+key+' ? state_'+key+' : '+fallback.code+')');
+      }
+      if(!initialized.has(key))fail('Give state.'+key+' a default with ?? before you read it.');
+      return value(state.get(key),'state_'+key);
+    }
+    if(name==='Math'){
+      expect('.');
+      name+='.'+identifier();
+      if(name==='Math.PI')return literal(Math.PI);
+    }
+    if(peek()==='(')return call(name);
+    if(locals.has(name))return locals.get(name);
+    if(Object.hasOwn(colors,name))return literal(colors[name]);
+    if(['count','frame','time'].includes(name)){
+      used.add(name);
+      return value('double',name==='time'?'elapsedMs':name);
+    }
+    fail('Unknown name "'+name+'".');
+  }
+  // Higher numbers bind more tightly. Parentheses preserve the JS evaluation order.
+  const precedence={'||':1,'&&':2,'===':3,'!==':3,'==':3,'!=':3,'<':4,'>':4,'<=':4,'>=':4,'+':5,'-':5,'*':6,'/':6,'%':6};
+  function expression(min=0){
+    let left=primary(min);
+    if(left.type==='void')fail('Use drawing and delay calls as separate statements.');
+    while(Object.hasOwn(precedence,peek())&&precedence[peek()]>=min){
+      const op=tokens[pos++].text, level=precedence[op];
+      const right=expression(level+1);
+      const type=level<=2?'bool':level===3?left.type:'double';
+      const a=as(left,type),b=as(right,type);
+      const operator=op==='==='?'==':op==='!=='?'!=':op;
+      if(op==='%')left=value('double','fmod('+a+', '+b+')');
+      else if(type==='const char*')left=value('bool','(strcmp('+a+', '+b+') '+operator+' 0)');
+      else left=value(level<=4?'bool':'double','('+a+' '+operator+' '+b+')');
+    }
+    if(min===0&&take('?')){
+      const yes=expression();
+      expect(':');
+      const no=expression();
+      return value(yes.type,'('+as(left,'bool')+' ? '+yes.code+' : '+as(no,yes.type)+')');
+    }
+    return left;
+  }
+  function declaration(){
+    const fixed=take('const');
+    if(!fixed)expect('let');
+    const name=identifier();
+    if(locals.has(name)||Object.hasOwn(colors,name)||Object.hasOwn(controls,name)||Object.hasOwn(arity,name)||
+       /^(count|frame|time|leds|state|Math|print|true|false)$/.test(name)){
+      fail('Use a different variable name for "'+name+'".');
+    }
+    expect('=');
+    const expr=expression();
+    // Keep local names separate from C++ keywords and Arduino macros.
+    const code='v_'+name;
+    locals.set(name,{type:expr.type,code,fixed});
+    let type=expr.type;
+    if(fixed)type=type==='const char*'?'const char* const':'const '+type;
+    return type+' '+code+' = '+expr.code;
+  }
+  function assignment(){
+    if(peek()==='++'||peek()==='--'){
+      const op=tokens[pos++].text, target=locals.get(identifier());
+      if(!target||target.fixed)fail('Update a variable declared with let.');
+      return op+as(target,'double');
+    }
+    const name=identifier();
+    if(name==='state'){
+      const key=field(), init=take('??=');
+      if(!init)expect('=');
+      const expr=expression();
+      registerField(key,expr);
+      initialized.add(key);
+      const rhs=init?'has_'+key+' ? state_'+key+' : '+expr.code:expr.code;
+      return 'state_'+key+' = '+rhs+';\n'+indent+'has_'+key+' = true';
+    }
+    if(name==='leds'){
+      const target=pixel();
+      expect('=');
+      return target.code+' = '+as(expression(),'CRGB');
+    }
+    if(peek()==='('){
+      if(name==='print'){
+        expect('(');
+        argumentsUntil(')',expression);
+        return '/* Simulator print omitted */';
+      }
+      return as(call(name),'void');
+    }
+    const target=locals.get(name);
+    if(!target||target.fixed)fail('Cannot assign to "'+name+'".');
+    if(take('='))return target.code+' = '+as(expression(),target.type);
+    const dest=as(target,'double');
+    if(take('++'))return dest+'++';
+    if(take('--'))return dest+'--';
+    if(!['+=','-=','*=','/=','%='].includes(peek()))fail('Expected an assignment.');
+    const op=tokens[pos++].text, rhs=as(expression(),'double');
+    return op==='%='?dest+' = fmod('+dest+', '+rhs+')':dest+' '+op+' '+rhs;
+  }
+  function block(){
+    const outer=locals, previous=initialized;
+    locals=new Map(locals);
+    initialized=new Set(initialized);
+    indent+='  ';
+    let body='';
+    if(take('{')){
+      while(!take('}')){
+        if(!peek())fail('Missing closing brace.');
+        body+=statement();
+      }
+    }else body=statement();
+    indent=indent.slice(2);
+    locals=outer;
+    initialized=previous;
+    return '{\n'+body+indent+'}';
+  }
+  function statement(){
+    if(['function','class','while','do','switch','return','var'].includes(peek())){
+      fail('The translator does not support "'+peek()+'".');
+    }
+    if(take(';'))return indent+';\n';
+    if(take('if')){
+      expect('(');
+      const test=as(expression(),'bool');
+      expect(')');
+      let result=indent+'if ('+test+') '+block();
+      if(take('else'))result+=' else '+block();
+      return result+'\n';
+    }
+    if(take('for')){
+      const outer=locals;
+      locals=new Map(locals);
+      expect('(');
+      const init=declaration();
+      expect(';');
+      const test=as(expression(),'bool');
+      expect(';');
+      if(!locals.has(peek())&&peek()!=='++'&&peek()!=='--')fail('Update a loop variable in the for loop.');
+      const update=assignment();
+      expect(')');
+      const body=block();
+      locals=outer;
+      return indent+'for ('+init+'; '+test+'; '+update+') '+body+'\n';
+    }
+    const line=peek()==='const'||peek()==='let'?declaration():assignment();
+    if(!take(';')&&peek()&&peek()!=='}'&&tokens[pos-1].line===tokens[pos].line)fail('Expected a semicolon.');
+    return indent+line+';\n';
+  }
+
+  let body='';
+  while(peek())body+=statement();
+  const functions=[...helpers].map(key=>cppHelpers[key]+'\n\n').join('');
+  let setup='',advance='';
+  if(used.has('count'))setup+='  const double count = NUM_LEDS;\n';
+  if(used.has('frame')){
+    setup+='  static double frame = 0;\n';
+    advance+='  frame++;\n';
+  }
+  if(used.has('time')){
+    setup+='  static double elapsedMs = 0;\n';
+    advance+='  elapsedMs += stepMs;\n';
+  }
+  for(const [key,type] of state){
+    setup+='  static '+type+' state_'+key+';\n  static bool has_'+key+' = false;\n';
+  }
+  return `#include <FastLED.h>
+#include <math.h>
+#include <string.h>
+
+#define NUM_LEDS ${ledCount}
+CRGB leds[NUM_LEDS];
+
+void setup() {
+  FastLED.addLeds<NEOPIXEL, 25>(leds, NUM_LEDS);
+}
+
+${functions}void loop() {
+${setup}  double stepMs = 1000.0 / 60.0;
+
+${body}
+  FastLED.show();
+  if (stepMs >= 0 && stepMs <= 4294967295.0) delay(round(stepMs));
+${advance}}
+`;
+}
+
 // Each restart gets its own worker and persistent LED buffer.
 function engine(){
-  let count, leds, execute, controls, values, duration, frame=0, time=0;
-  const state={}, BLACK='#000000';
+  let count, leds, execute, duration, frame=0, time=0;
+  const state={}, {BLACK}=colors;
   const clamp=(n,max)=>Math.min(max,Math.max(0,n));
   const rgb=(...channels)=>'#'+channels.map(n=>Math.round(clamp(n,255)).toString(16).padStart(2,'0')).join('');
   function hsv(h,s,v){
@@ -204,14 +642,6 @@ function engine(){
     };
     return rgb(channel(5),channel(3),channel(1));
   }
-  function control(type,label,initial,extra={},valid=()=>true){
-    if(typeof label!=='string'||!label.trim()||Object.hasOwn(controls,label)) throw Error('Use a unique, nonempty control label: '+label);
-    if(!valid(initial)) throw Error('Invalid default for '+label);
-    const value=Object.hasOwn(values,label)&&valid(values[label])?values[label]:initial;
-    controls[label]={type,label,value,...extra};
-    return value;
-  }
-  const hex=v=>typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v);
   let logs=[];
   function describe(value){
     if(value instanceof Error)return String(value);
@@ -237,12 +667,7 @@ function engine(){
       }).join(' ');
       logs.push(text.length>4096?text.slice(0,4096)+'…':text);
     },
-    BLACK,WHITE:'#ffffff',RED:'#ff0000',GREEN:'#00ff00',BLUE:'#0000ff',YELLOW:'#ff7f00',ORANGE:'#ff2500',CYAN:'#00ffff',PURPLE:'#ff00ff',PINK:'#ff3232',
-    state,rgb,hsv,
-    slider:(label,d,min,max,step=1)=>control('number',label,d,{min,max,step},v=>[min,max,step,v].every(Number.isFinite)&&step>0&&v>=min&&v<=max),
-    colorPicker:(label,d)=>control('color',label,d,{},hex),
-    toggle:(label,d)=>control('checkbox',label,d,{},v=>typeof v==='boolean'),
-    select:(label,options)=>control('select',label,options[0],{options},v=>Array.isArray(options)&&options.every(o=>typeof o==='string')&&options.includes(v)),
+    ...colors,state,rgb,hsv,
     randomIndex:()=>Math.floor(Math.random()*count),
     random:(min,max)=>Math.floor(min+Math.random()*(max-min)),
     wrap:i=>((i%count)+count)%count,
@@ -262,13 +687,13 @@ function engine(){
   };
   self.onmessage=({data})=>{
     try{
+      const controls=Object.create(null);
+      Object.assign(api,controlAPI(controls,data.values));
       if(data.code!==undefined){
         count=data.count;
         leds=Array(count).fill(BLACK);
         execute=new Function(...Object.keys(api),'count','leds','frame','time','"use strict";\n'+data.code+'\n//# sourceURL=preset.js');
       }
-      values=data.values;
-      controls=Object.create(null);
       logs=[];
       duration=1000/60;
       execute(...Object.values(api),count,leds,frame,time);
@@ -283,7 +708,15 @@ function engine(){
     }
   };
 }
-const workerURL=URL.createObjectURL(new Blob(['('+engine.toString()+')()'],{type:'text/javascript'}));
+const workerSource=`const colors=${JSON.stringify(colors)};
+const hex=${hex};
+${controlAPI}
+(${engine})();`;
+</script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const workerURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
 let count=240, pixels=[], points=[], radius, paintPending=false;
 const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
 function paint(){
@@ -339,6 +772,38 @@ canvas.onmouseleave=()=>$('tip').hidden=true;
 
 let editor,worker,timer,watchdog,debounce,playing=false,busy=false,values={},schema='',current,dirty=false,loading=false;
 const code=()=>editor?editor.getValue():$('source').value;
+let cppEditor,showCpp=false;
+function updateSketch(keepScroll=false){
+  if(!showCpp)return;
+  const scroll=keepScroll?(cppEditor?cppEditor.getScrollInfo().top:$('cpp').scrollTop):0;
+  let sketch='',error='';
+  try{sketch=transpile(code(),values,count)}
+  catch(e){error='Cannot translate this JavaScript to C++.\n'+e.message}
+  $('cppError').hidden=!error;
+  $('cppError').textContent=error;
+  $('cppPane').hidden=!!error;
+  if(cppEditor){
+    if(cppEditor.getValue()!==sketch)cppEditor.setValue(sketch);
+    cppEditor.refresh();
+    cppEditor.scrollTo(0,scroll);
+  }else{
+    $('cpp').value=sketch;
+    $('cpp').scrollTop=scroll;
+  }
+}
+function switchLanguage(cpp){
+  if(showCpp===cpp)return;
+  showCpp=cpp;
+  $('jsTab').setAttribute('aria-pressed',!cpp);
+  $('cppTab').setAttribute('aria-pressed',cpp);
+  $('jsPane').hidden=cpp;
+  $('readOnly').hidden=!cpp;
+  $('cppPane').hidden=$('cppError').hidden=true;
+  if(cpp)updateSketch();
+  else editor?.refresh();
+}
+$('jsTab').onclick=()=>switchLanguage(false);
+$('cppTab').onclick=()=>switchLanguage(true);
 function mark(changed=true){
   dirty=changed;
   $('dirty').textContent=dirty?'• Unsaved':'';
@@ -378,10 +843,12 @@ function renderControls(controls){
       values[label]=range?Number(input.value):input[key];
       if(range)range.value=input.value;
       mark();
+      updateSketch(true);
     };
     panel.append(row);
   }
   values=active;
+  updateSketch(true);
 }
 function setPlayback(s){
   playing=s==='Running';
@@ -405,13 +872,23 @@ function tick(init={}){
   worker.postMessage({...init,values});
 }
 const output=$('logs');
+const showLoops=$('showLoops');
+const atLogEnd=()=>output.scrollHeight-output.scrollTop-output.clientHeight<5;
+showLoops.onchange=()=>{
+  const follow=atLogEnd();
+  output.classList.toggle('hideLoops',!showLoops.checked);
+  if(follow)output.scrollTop=output.scrollHeight;
+};
 $('clearLogs').onclick=()=>output.replaceChildren();
 function showLogs(frame,lines){
-  const follow=output.scrollHeight-output.scrollTop-output.clientHeight<5;
-  const marker=document.createElement('div');
-  marker.className='loop';
-  marker.textContent='↻ New loop started · frame '+frame;
-  output.append(marker);
+  if(!showLoops.checked&&!lines.length)return;
+  const follow=atLogEnd();
+  if(showLoops.checked){
+    const marker=document.createElement('div');
+    marker.className='loop';
+    marker.textContent='↻ New loop started · frame '+frame;
+    output.append(marker);
+  }
   for(const text of lines){
     const row=document.createElement('div');
     row.textContent=text||' ';
@@ -442,10 +919,11 @@ $('run').onclick=()=>{if(!worker)return start();setPlayback('Running');tick()};
 $('pause').onclick=()=>{clearTimeout(timer);setPlayback('Paused')};
 $('restart').onclick=start;
 $('off').onclick=()=>{stop();pixels=[];paint()};
-$('defaults').onclick=()=>{values={};schema='';mark();if(worker)start();else $('controls').textContent="Run to load controls."};
+$('defaults').onclick=()=>{values={};schema='';mark();updateSketch(true);if(worker)start();else $('controls').textContent="Run to load controls."};
 function resize(n){
   count=Math.max(1,Math.min(1000,Math.round(n)||1));
   $('lengthBox').value=$('lengthSlider').value=count;
+  updateSketch(true);
   if(playing)start();else $('off').onclick();
 }
 $('lengthSlider').oninput=e=>resize(+e.target.value);
@@ -467,17 +945,21 @@ function persist(){
   catch{$('notice').textContent='Could not save locally. Export your work before leaving.'}
 }
 const blank={name:'New preset',code:colorLine+'\n\n// Try changing the color or position.\nclear();\nleds[frame % count] = color;\ndelay(30);',values:{}};
-const icons=['#a6f77a','#ff96e1','#a592ff','#82daff','#ffc278','#64e3c9','#ff9079','#677182'];
+const icons=[
+  [511,'#a6f77a'],[341,'#ff96e1'],[238,'#a592ff'],[365,'#82daff'],
+  [381,'#ffc278'],[273,'#64e3c9'],[186,'#ff9079'],[511,'#677182'],
+  [511,'#ff4078','#00d4ce'],[273,'#ff7520','#45ff8a','#9060ff'],
+  [511,'#ff5555','#ff9922','#ffef44','#98ff44','#22ee88','#22ddff','#5599ff','#a277ff','#ff66cc']
+];
 function library(){
   for(const [list,id] of [[presets,'library'],[saved,'personal']]){
     const panel=$(id);panel.replaceChildren();
     list.forEach((p,i)=>{
       const btn=document.createElement('button');
       if(p===current)btn.className='active';
-      const index=list===saved?8:i;
-      const masks=[511,341,238,365,381,273,186,511,170];
-      btn.innerHTML='<svg width="20" height="20" viewBox="0 0 20 20" fill="'+(icons[index]||'#bcf978')+'">'+
-        Array.from({length:9},(_,j)=>'<circle cx="'+(4+j%3*6)+'" cy="'+(4+Math.floor(j/3)*6)+'" r="2" opacity="'+((masks[index]>>j)&1?1:.18)+'"/>').join('')+'</svg>';
+      const [mask,...palette]=list===presets&&icons[i]||[170,'#bcf978'];
+      btn.innerHTML='<svg width="20" height="20" viewBox="0 0 20 20">'+
+        Array.from({length:9},(_,j)=>'<circle cx="'+(4+j%3*6)+'" cy="'+(4+Math.floor(j/3)*6)+'" r="2" fill="'+palette[j%palette.length]+'" opacity="'+((mask>>j)&1?1:.18)+'"/>').join('')+'</svg>';
       btn.append(p.name);
       if(p===presets[5]||p===presets[6]){
         btn.title='Contains flashing lights';
@@ -505,6 +987,7 @@ function load(p,play=true){
   $('controls').textContent=play?'Loading…':'Run to load controls.';
   $('err').textContent='';
   mark(false);library();
+  updateSketch();
   if(play)start();
 }
 function snapshot(name){return {name,code:code(),values:{...values}}}
@@ -571,6 +1054,7 @@ load(presets[0],false);
 document.addEventListener('DOMContentLoaded',()=>{
   if(window.CodeMirror){
     editor=CodeMirror.fromTextArea($('source'),{mode:'javascript',lineNumbers:true,lineWrapping:true,indentUnit:2});
+    cppEditor=CodeMirror.fromTextArea($('cpp'),{mode:'text/x-c++src',lineNumbers:true,lineWrapping:true,readOnly:true});
     editor.on('changes',changed);
   }else $('source').oninput=changed;
 });
