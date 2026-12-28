@@ -1,0 +1,1095 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Phase 13 • Laser Turntable</title>
+<style>
+  :root { color-scheme: dark; --red: #ff393e; --muted: #a4a5ad; }
+  * { box-sizing: border-box }
+  body { margin: 0; background: #08090b; color: #f7f7f9; font: 14px Arial, Helvetica, sans-serif;
+    overflow: hidden; user-select: none }
+  main { height: 100vh; height: 100dvh; position: relative; overflow: hidden; isolation: isolate;
+    display: grid; grid-template-rows: 1fr auto;
+    background: radial-gradient(ellipse at 50% 49%, #28292e, #131418 47%, #08090c 86%) }
+  canvas { position: absolute; width: 100%; height: 100%; inset: 0; pointer-events: none }
+  #scene { cursor: grab; pointer-events: auto; touch-action: none; outline-offset: -3px }
+  #scene:active { cursor: grabbing }
+  header, .brand, .tools, button, .control-bar, .motor, .options, .slider-label, .tips, .tips > span, #lasers {
+    display: flex; align-items: center }
+  header { position: absolute; inset: clamp(20px,3.8vh,44px) clamp(22px,3.3vw,64px) auto;
+    justify-content: space-between; pointer-events: none }
+  .brand { gap: 13px; text-shadow: 0 1px 5px #08090c, 0 0 12px #08090c }
+  .logo { width: 39px; color: var(--red) }
+  h1 { margin: 0; font-size: 21px; font-weight: 800; letter-spacing: .09em }
+  h1 b { color: var(--red); margin-left: 2px; font-weight: 800 }
+  .tag { margin-left: 5px; padding-left: 19px; border-left: 1px solid #ffffff30;
+    letter-spacing: .03em; color: #b6b6bf; font-size: 14px; line-height: 23px }
+  .tools { gap: 10px; pointer-events: auto }
+  button { color: inherit; background: none; border: 0; padding: 0; justify-content: center;
+    font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .16s, color .16s }
+  button:focus-visible, input:focus-visible, canvas:focus-visible { outline: 2px solid #ff676a; outline-offset: 3px }
+  button svg, .tips svg { width: 18px; height: 18px; fill: none; stroke: currentColor;
+    stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65 }
+  .tools button { height: 40px; padding: 0 15px; border-radius: 11px; gap: 9px;
+    color: #e2e2e7; background: #18191dcc; border: 1px solid #ffffff1a; font-size: 13px }
+  #full { width: 40px; padding: 0 }
+  .tools button:hover { background: #28292f }
+  #frame { margin: 13dvh 8% min(3dvh,30px); pointer-events: none }
+  footer { position: relative; margin-bottom: max(2.9vh, env(safe-area-inset-bottom)); width: 100%; pointer-events: none }
+  .control-bar { justify-content: space-between; flex-wrap: wrap; gap: 14px clamp(16px,2vw,26px);
+    margin: auto; width: min(1160px, 94%); padding: 18px 30px 12px;
+    background: linear-gradient(110deg, #1d1e23f7, #15161a 75%);
+    border: 1px solid #ffffff20; border-radius: 22px; box-shadow: 0 15px 50px #0006, inset 0 1px #ffffff08;
+    pointer-events: auto }
+  .motor { gap: 20px; flex: none }
+  #play { width: 54px; aspect-ratio: 1; background: var(--red); box-shadow: inset 0 1px #ffffff45, 0 0 24px #ff282226;
+    border-radius: 50%; color: white; }
+  #play:hover { background: #ff5255 }
+  #play:active { transform: scale(.96) }
+  #play svg { stroke: none; fill: currentColor; width: 23px; height: 23px }
+  #play[aria-label="Play"] .pause, #play[aria-label="Pause"] .start, :fullscreen .expand, :not(:fullscreen) > body .shrink { display: none }
+  .readout { font-size: 12px; color: var(--muted); font-weight: 600; letter-spacing: .05em; white-space: nowrap }
+  #actual { display: inline-block; font-size: 30px; color: white; margin-right: 7px; font-weight: 500;
+    letter-spacing: -.025em; font-variant-numeric: tabular-nums; min-width: 4.5ch; text-align: right }
+  .divider { height: 46px; width: 1px; background: #ffffff1c }
+  .label { font-size: 10.5px; font-weight: 600; color: var(--muted); letter-spacing: .155em; text-transform: uppercase; }
+  .options { margin-top: 9px; background: #090a0d; padding: 3px; border-radius: 10px; box-shadow: 0 1px #ffffff0f }
+  .options button { width: 55px; height: 31px; border-radius: 7px; color: #a8a9b0; font-size: 14px; font-weight: 600 }
+  .options button:first-child { width: 64px }
+  .options button:hover { color: white }
+  .options [aria-pressed=true] { background: #38393f; color: white; box-shadow: inset 0 1px #ffffff22, 0 1px 5px #0006 }
+  .frac { font-size: .92em; margin-left: 2px; font-weight: 400 }
+  .frac sup, .frac sub { font-size: .72em }
+  .adjustments { display: contents }
+  .slider { flex: 1; min-width: 0 }
+  .slider-label { justify-content: space-between; height: 14px }
+  .slider-label button { color: #ff5659; font-size: 13px; font-weight: bold; font-variant-numeric: tabular-nums;
+    min-height: 26px; gap: 6px }
+  .slider-label svg { width: 13px; height: 13px; color: #a3a4ad }
+  .slider-label button:hover svg { color: white }
+  .track { height: 37px; margin-top: 9px; position: relative; display: grid; align-items: center }
+  .track::before, .track::after { content: ''; position: absolute; left: 7px; right: 7px }
+  .track::before { height: 4px; background: linear-gradient(to right,#494a51 var(--lo,50%),var(--red) 0 var(--hi,50%),#494a51 0);
+    border-radius: 3px }
+  .track::after { height: 5px; bottom: 1px; background: linear-gradient(#bbbcc2,#bbbcc2) center / 2px 100% no-repeat,
+    linear-gradient(90deg, #686970 1px, transparent 1px) left bottom / 6.25% 3px repeat-x;
+    border-right: 1px solid #686970 }
+  input { appearance: none; -webkit-appearance: none; position: relative; z-index: 1; background: transparent;
+    height: 100%; width: 100%; margin: 0; cursor: ew-resize; }
+  input::-webkit-slider-thumb { appearance: none; background: #fff; width: 15px; height: 15px;
+    border-radius: 50%; box-shadow: 0 2px 6px #0009 }
+  input::-moz-range-thumb { background: #fff; border: none; width: 15px; height: 15px;
+    border-radius: 50%; box-shadow: 0 2px 6px #0009 }
+  #lasers { flex-direction: column; gap: 13px; height: 58px; justify-content: start; padding-top: 1px }
+  .switch { display: block; width: 46px; height: 26px; border-radius: 99px; background: #47484e; padding: 4px;
+    transition: background .18s }
+  .switch::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%;
+    background: white; box-shadow: 0 1px 3px #0005; transition: transform .18s }
+  [aria-checked=true] .switch { background: var(--red) }
+  [aria-checked=true] .switch::before { transform: translateX(20px) }
+  .chase-row { flex: 0 0 100%; grid-column: 1/-1; display: flex; align-items: center;
+    gap: clamp(20px,3vw,48px); border-top: 1px solid #ffffff1a; padding-top: 10px }
+  #chaser { gap: 14px }
+  #lights { display: flex; gap: 6px }
+  #lights i { width: 7px; height: 7px; border-radius: 50%; background: #41424a }
+  #lights .lit { background: var(--red); box-shadow: 0 0 7px #ff393e66 }
+  .chase-row .slider { display: grid; align-items: center; gap: 12px; grid-template-columns: auto 1fr auto }
+  .chase-row .track { margin: 0 }
+  .chase-row .track::after { display: none }
+  .chase-row .rate-track::after { display: block; bottom: 1px; border: 0;
+    background: linear-gradient(#bbbcc2,#bbbcc2) center / 2px 100% no-repeat }
+  #lengthValue, #rateValue { font-size: 13px; font-weight: bold; color: #ff5659; font-variant-numeric: tabular-nums; text-align: right }
+  #rateValue { min-width: 11ch; display: block; white-space: nowrap; min-height: 24px }
+  #lengthValue { min-width: 5ch }
+  .tips { justify-content: center; gap: 26px; margin-top: 20px; font-size: 12px; color: #94959e }
+  .tips span { gap: 8px }
+  .tips svg { width: 16px; height: 16px }
+  .touch { display: none }
+  @media (pointer:coarse) { .mouse { display: none } .touch { display: inline } }
+  @media (max-width: 1100px), (max-aspect-ratio: 1/1) {
+    .tag { display: none }
+  }
+  @media (max-width: 1080px) {
+    .control-bar { padding: 16px 22px 10px; gap: 12px 16px }
+    .motor { gap: 12px }
+    .options button { width: 46px }
+    #actual { font-size: 26px }
+    #play { width: 46px }
+    #frame { margin-inline: 4% }
+  }
+  @media (min-width: 846px) and (max-width: 920px) {
+    .control-bar { padding-inline: 16px; gap: 11px }
+    .pitch { flex-grow: 1.16 }
+  }
+  @media (max-width: 845px) and (min-height: 501px) {
+    .control-bar { display: grid; grid-template-columns: 1fr auto; width: min(480px,92%); gap: 14px 16px;
+      padding: 20px }
+    .divider { display: none }
+    .pitch { grid-column: 1/-1 }
+    .adjustments { display: flex; grid-column: 1/-1; gap: 16px; align-items: center }
+    .speed .label { display: none }
+    .options { margin: 0 }
+    .options button, .options button:first-child { width: 44px; height: 34px; font-size: 13px }
+    .options button:first-child { width: 50px }
+    #actual { font-size: 22px; margin-right: 4px }
+    .readout { font-size: 10px }
+    .tips { margin-top: 15px }
+    #frame { margin: 16dvh 3% min(3dvh,30px) }
+  }
+  @media (max-width:730px) and (min-height: 501px) {
+    #light { mask-image: linear-gradient(transparent 35px, #000 121px) }
+  }
+  @media (max-width:430px) {
+    .control-bar { padding: 17px 14px; column-gap: 8px }
+    .motor { gap: 8px }
+    #play { width: 40px }
+    #actual { font-size: 20px }
+    .options button { width: 37px }
+    .options button:first-child { width: 46px }
+  }
+  @media (max-width: 700px), (max-height: 500px) {
+    header { inset: 15px 16px auto }
+    .tag, #reset span { display: none }
+    .brand { gap: 8px }
+    .logo { width: 29px }
+    h1 { font-size: 17px }
+    .tools button, #full { width: 36px; height: 36px; padding: 0 }
+  }
+  @media (max-height: 650px) {
+    .tips { display: none }
+    footer { margin-bottom: 12px }
+  }
+  @media (max-height: 650px) and (max-width:845px) {
+    #frame { margin-top: 13dvh }
+  }
+  @media (max-height: 500px) {
+    .control-bar { padding: 10px 16px; border-radius: 16px; max-width: 860px; gap: 12px }
+    #frame { margin-top: 9dvh }
+    .divider { display: none }
+    .options button { width: 35px }
+    .options button:first-child { width: 46px }
+    #actual { font-size: 20px }
+    .motor { gap: 7px }
+    #play { width: 38px }
+    .readout { font-size: 10px }
+  }
+  @media (max-width: 670px) and (max-height: 500px) { .readout { display: none } }
+  @media (max-width: 610px) and (max-height: 500px) {
+    .control-bar { gap: 8px; padding-inline: 10px }
+    .pitch { flex-grow: 1.15 }
+  }
+  @media (max-width: 525px) and (max-height: 500px) {
+    .control-bar { display: grid; grid-template-columns: auto auto 1fr }
+    .adjustments { display: flex; grid-column: 1/-1 }
+    .track { height: 28px; margin-top: 4px }
+    .options { margin-top: 4px }
+  }
+  @media (max-width: 1130px), (max-height: 500px) {
+    .slider-label .prefix { display: none }
+  }
+  @media (max-width: 370px), (max-width: 740px) and (max-height: 500px) {
+    .adjustments { gap: 10px }
+    .slider-label svg { display: none }
+    .slider-label button { font-size: 12px }
+  }
+  @media (max-width: 960px), (max-height: 500px) {
+    #lights { display: none }
+    .chase-row { gap: 16px }
+  }
+  @media (max-width: 700px) {
+    .unit { display: none }
+    #rateValue { min-width: 5ch }
+  }
+  @media (max-width: 845px) and (min-height: 501px), (max-width: 610px) {
+    #chaser { order: 1; flex-direction: column; gap: 10px }
+    .chase-row { gap: 12px }
+    .chase-row .slider { grid-template-columns: auto auto; align-items: center; gap: 2px }
+    .chase-row .track { grid-row: 2; grid-column: 1/-1 }
+    #rateValue, #lengthValue { min-width: 0; font-size: 12px }
+    .chase-row .label { font-size: 10px; letter-spacing: .1em }
+    .unit { display: none }
+    .control-bar { row-gap: 10px; padding-block: 14px 9px }
+  }
+  @media (max-height: 650px) {
+    .control-bar { row-gap: 7px; padding-block: 10px 6px }
+    .chase-row { padding-top: 5px }
+    .track { height: 28px; margin-top: 3px }
+  }
+</style>
+</head>
+<body>
+<main>
+  <canvas id="studio" aria-hidden="true"></canvas>
+  <canvas id="scene" tabindex="0" aria-label="3D turntable. Drag or use arrow keys to orbit. Scroll or use plus and minus to zoom."></canvas>
+  <canvas id="light" aria-hidden="true"></canvas>
+  <header>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 42 36" fill="currentColor" aria-hidden="true">
+        <path d="M0 29 10 7h6L6 29zm9 5L24 1h6L15 34zm11-5L30 7h6L26 29zm9 0 7-15h6l-7 15z"/>
+      </svg>
+      <h1>PHASE<b>13</b></h1><span class="tag">Laser Turntable</span>
+    </div>
+    <nav class="tools" aria-label="View controls">
+      <button id="reset" aria-label="Reset view" title="Reset view">
+        <svg viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1.2 7M4 4.5V10h5.5"/></svg><span>Reset view</span>
+      </button>
+      <button id="full" aria-label="Enter fullscreen" title="Fullscreen">
+        <svg viewBox="0 0 24 24"><path class="expand" d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/>
+          <path class="shrink" d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></svg>
+      </button>
+    </nav>
+  </header>
+  <div id="frame"></div>
+  <footer>
+    <section class="control-bar" aria-label="Turntable controls">
+      <div class="motor">
+        <button id="play" aria-label="Pause" title="Play / pause (Space)">
+          <svg viewBox="0 0 24 24"><path class="pause" d="M5 4h5v16H5zm9 0h5v16h-5z"/><path class="start" d="M6 3v18l15-9z"/></svg>
+        </button>
+        <div class="readout"><output id="actual">33.33</output>RPM</div>
+      </div>
+      <div class="divider"></div>
+      <div class="speed">
+        <div class="label">Speed</div>
+        <div class="options" role="group" aria-label="Base speed in RPM">
+          <button aria-pressed="true" aria-label="33 and a third RPM">33<span class="frac"><sup>1</sup>/<sub>3</sub></span></button>
+          <button aria-pressed="false" aria-label="45 RPM">45</button>
+          <button aria-pressed="false" aria-label="78 RPM">78</button>
+        </div>
+      </div>
+      <div class="slider pitch">
+        <div class="slider-label">
+          <label for="pitch" class="label">Pitch</label>
+          <button id="zero" aria-label="Reset pitch" title="Reset pitch">
+            <span>+0.0%</span><svg viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1.2 7M4 4.5V10h5.5"/></svg>
+          </button>
+        </div>
+        <div class="track"><input type="range" id="pitch" min="-8" max="8" value="0" step="0.1"></div>
+      </div>
+      <div class="divider"></div>
+      <div class="adjustments">
+        <div class="slider">
+          <div class="slider-label">
+            <label for="tilt" class="label" title="Negative aims inward, positive aims outward"><span class="prefix">Laser </span>Tilt</label>
+            <button id="zeroTilt" aria-label="Reset laser tilt" title="Reset tilt to 0°">
+              <span>+10°</span><svg viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1.2 7M4 4.5V10h5.5"/></svg>
+            </button>
+          </div>
+          <div class="track"><input type="range" id="tilt" aria-label="Laser tilt" min="-40" max="40" value="10" step="1"></div>
+        </div>
+        <div class="slider">
+          <div class="slider-label">
+            <label for="pan" class="label" title="Negative leans counterclockwise, positive leans clockwise"><span class="prefix">Laser </span>Pan</label>
+            <button id="zeroPan" aria-label="Reset laser pan" title="Reset pan to 0°">
+              <span>0°</span><svg viewBox="0 0 24 24"><path d="M4 10a8.3 8.3 0 1 1 1.2 7M4 4.5V10h5.5"/></svg>
+            </button>
+          </div>
+          <div class="track"><input type="range" id="pan" aria-label="Laser pan" min="-40" max="40" value="0" step="1"></div>
+        </div>
+        <button id="lasers" role="switch" aria-checked="true"><span class="label">Lasers</span><span class="switch"></span></button>
+      </div>
+      <div class="chase-row" role="group" aria-label="Laser chaser">
+        <button id="chaser" role="switch" aria-checked="false"><span class="label">Chaser</span><span class="switch"></span></button>
+        <div id="lights" aria-hidden="true"></div>
+        <div class="slider">
+          <label for="chaseSpeed" class="label" title="Negative runs counterclockwise, zero holds, positive runs clockwise">Speed</label>
+          <div class="track rate-track"><input type="range" id="chaseSpeed" min="-26" max="26" step="1" value="6" aria-label="Chaser speed in steps per second"></div>
+          <button id="rateValue" aria-label="Reset chaser speed to zero" title="Reset chaser speed to zero"><span>+6</span><span class="unit"> steps</span>/s</button>
+        </div>
+        <div class="slider">
+          <label for="chaseLength" class="label">Length</label>
+          <div class="track"><input type="range" id="chaseLength" min="1" max="13" step="1" value="4" aria-label="Chaser length in lasers"></div>
+          <output id="lengthValue" for="chaseLength">4/13</output>
+        </div>
+      </div>
+    </section>
+    <div class="tips">
+      <span><svg viewBox="0 0 24 24"><path d="M7 17a11 5.5 0 1 1 10 0M3 17h4v-4"/><circle cx="12" cy="12" r="2"/></svg>Drag to orbit</span>
+      <span><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg><span class="mouse">Scroll to zoom</span><span class="touch">Pinch to zoom</span></span>
+    </div>
+  </footer>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const scene = $('scene');
+const gl = scene.getContext('webgl2', {alpha:true, antialias:true, premultipliedAlpha:false, preserveDrawingBuffer:true});
+if (!gl) {
+  $('frame').textContent = 'This 3D view requires WebGL 2. Please enable hardware acceleration in your browser.';
+  $('frame').style.display = 'grid';
+  $('frame').style.placeItems = 'center';
+  throw Error('WebGL 2 unavailable');
+}
+
+// Millimetres, Y up. The platter mesh and the projected light cones have the
+// same origin, angular phase and pinhole camera.
+const PI = Math.PI, TAU = 2*PI, hub = -43, lampY = 59.5, lampRadius = 28, count = 13;
+const lamps = Array.from({length:count}, (_,i) => {
+  const a = i * TAU / count;
+  return [Math.cos(a), Math.sin(a)];
+});
+function shader(type, source) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, source);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const program = gl.createProgram();
+gl.attachShader(program, shader(gl.VERTEX_SHADER, `#version 300 es
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec3 color;
+layout(location=3) in float kind;
+uniform vec3 right, up, eye;
+uniform vec4 projection;
+uniform vec2 rotation;
+uniform float slide;
+uniform float spindle;
+out vec3 p, n, base, local;
+flat out int surface;
+void main(){
+  mat2 unspin = mat2(rotation.x,-rotation.y,rotation.y,rotation.x);
+  local = position;
+  local.xz = unspin*(position.xz-vec2(spindle,0))+vec2(spindle,0);
+  p = position;
+  p.z += slide;
+  n = normal;
+  base = color;
+  surface = int(kind);
+  float w = length(eye) - dot(normalize(eye),p);
+  vec2 screen = vec2(dot(right,p),dot(up,p));
+  gl_Position = vec4(screen*projection.xy+projection.zw*w, w*1.1-400., w);
+}`));
+gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `#version 300 es
+precision highp float;
+in vec3 p, n, base, local;
+flat in int surface;
+uniform vec3 eye;
+uniform float spindle, power, motor;
+uniform int speed;
+uniform highp int litMask;
+uniform sampler2D printMap, recordMap;
+out vec4 outColor;
+float sq(float a){return a*a;}
+float bell(float a){return exp(-a*a);}
+float noise(vec2 p){
+  vec3 h = fract(p.xyx * vec3(.1031,.1030,.0973));
+  h += dot(h,h.yzx + 33.33);
+  return fract((h.x+h.y)*h.z);
+}
+// A few large softboxes and a low horizon reflected in polished edges.
+vec3 studio(vec3 r) {
+  float sky = .10 + .30*smoothstep(-.25,.78,r.y);
+  float strip = .65*bell((r.y-.24)*9.)+.36*bell((r.y+.28)*20.);
+  float box = 1.0*smoothstep(.86,.95,dot(r,normalize(vec3(-.72,.45,-.58))))
+            + .8*smoothstep(.86,.91,dot(r,normalize(vec3(.82,.42,.3))))
+            + .8*bell((r.x-.34)*14.)*smoothstep(.0,.4,-r.z);
+  return (sky+strip+box)*vec3(.92,.95,1.) + vec3(.36,.14,.08)*bell((r.x+.46)*9.);
+}
+void main() {
+  vec3 N = normalize(n);
+  vec3 V = normalize(eye-p);
+  vec3 R = reflect(-V,N);
+  float facing = max(0.,dot(N,V));
+  float fresnel = pow(1.-facing,3.);
+  vec2 d = p.xz-vec2(spindle,0.);
+  vec2 q = local.xz-vec2(spindle,0.);
+  float rad = length(d);
+  vec2 dir = d/max(.001,rad);
+  float grain = noise(gl_FragCoord.xy)-.5;
+  float key = max(0.,dot(N,normalize(vec3(-.65,.85,.25))));
+  float diffuse = .39+.54*key+.21*max(0.,N.y)+.17*max(0.,N.x);
+  float soft = bell((p.x+.48*p.z+135.)/185.);
+  vec3 chrome = studio(R);
+  vec3 red = vec3(1.,.026,.018);
+  vec3 c = base*diffuse + chrome*(.033+.105*fresnel);
+  if(surface==0 && p.y<-.01) {
+    float edgeLight = .8*bell((p.x+190.)/108.)+.55*bell((p.x-170.)/66.);
+    c *= .73 + edgeLight + .16*p.y/24.;
+    c += .019*grain + .07*bell((p.y+3.)*1.6);
+  } else if(surface==1 || surface==5) {
+    // Turned metal and vertical knurling.
+    float brush = noise(vec2(floor(p.y*8.),0.));
+    c = base*(chrome + .085 + .07*brush) + .084*fresnel;
+    if(surface==5) {
+      float ridges = cos(atan(q.y,q.x)*116.);
+      c *= 1.+.45*ridges;
+    }
+  } else if(surface==2) {
+    vec4 ink = texture(printMap, (p.xz+vec2(230.,178.))/vec2(460.,356.));
+    float light = .58+.64*soft+.12*bell((p.z+175.)/40.)+.10*R.y;
+    c = base*light + .034*grain + .014*(noise(vec2(floor(p.z*5.),0.))-.5);
+    c = mix(c,ink.rgb,ink.a);
+    c += red*motor*.32*bell(length(p.xz-vec2(-201,98))/22.);
+  } else if(surface==3 || surface==6) {
+    // Anisotropic reflections follow the tangent of each vinyl groove.
+    vec2 v = normalize(V.xz);
+    float along = dot(dir,v);
+    float theta = atan(dir.y,dir.x);
+    float a = theta - atan(v.y,v.x);
+    float stripe = bell(sin(a+.5)*5.)*.197 + bell(sin(a-1.10)*7.)*.171
+                 + bell(sin(a+.65)*12.)*.097 + bell(sin(a-1.3)*2.5)*.063;
+    float bands = min(min(abs(rad-78.),abs(rad-102.)),min(abs(rad-123.),abs(rad-140.)));
+    float fade = 1.-smoothstep(.45,1.05,bands);
+    float grooves = .065*sin(rad*7.7) + .08*sin(rad*3.35) + .145*(noise(vec2(floor(rad*2.),0.))-.5);
+    float line = 1.+grooves-.49*fade;
+    if (rad<62. || rad>147.) line = .46+.19*sin(rad*3.);
+    float sheen = (.047 + stripe + fresnel*.12)*line;
+    c = vec3(.91,.97,1.1)*sheen + .018 + .022*grain;
+    c += .045*bell((rad-149.)*2.);
+    if (surface==6) {
+      vec4 ink = texture(recordMap, (q+52.)/104.);
+      c = ink.rgb*(.82+.13*soft+.065*grain) + .032*chrome;
+    }
+    // Light spilling out from the stabilizer, and the arm's contact shadow.
+    float reflection = bell((1.-along)*11.)*(.73+.27*sin(theta*76.+rad*.07));
+    c += red*power*(.16*bell((rad-36.)/23.)+.24*reflection*line*bell((rad-35.)/85.));
+    float arm = length(d - vec2(112.,52.));
+    c *= (1.-.56*bell(arm/21.))*(1.-.51*bell((rad-38.)/8.));
+  } else if(surface==4) {
+    // Offset rows of machined strobe markings on the rim.
+    float row = (p.y-5.)/3.5;
+    float phi = atan(q.y,q.x)*180./6.2831853;
+    vec2 cell = fract(vec2(phi+.5*floor(row),row))-.5;
+    float size = floor(row)==1. ? .424 : .292;
+    float dotMask = 1.-smoothstep(size-.07,size+.045,length(cell));
+    c = vec3(.045,.047,.051)+chrome*.068;
+    c += (.23+chrome*.50)*dotMask*(1.-.68*cell.y);
+    c += red*motor*(.45+dotMask*.92)*bell(length(p.xz-vec2(-182.,91.))/26.);
+  } else if(surface==7) {
+    c = mix(base*.24,base,motor);
+  } else if(surface==10) {
+    // Radial array of recessed lenses in the cap.
+    float spacing = 6.2831853/float(${count});
+    float azimuth = atan(q.y,q.x);
+    int index = (int(floor(azimuth/spacing+.5))+${count}) % ${count};
+    float angle = mod(azimuth+spacing*.5,spacing)-spacing*.5;
+    float lens = length(vec2(cos(angle)*rad-float(${lampRadius}), sin(angle)*rad));
+    c = base*(.48+.31*sin(atan(d.y,d.x)*2.))+.024*grain;
+    c += .5*bell((lens-4.25)*2.);
+    if(lens<3.6) c = vec3(.02);
+    if(lens<2.7) c = red*((litMask & (1<<index)) != 0 ? 1. : .14);
+  } else if(surface==8) {
+    c = base*(.84+.19*soft) + .045*grain;
+    if(p.z > 154. && p.z < 156.5 && p.x > -170.) {
+      int index = int((p.x+169.5)/23.);
+      if(abs(p.x+158.-float(index)*23.)<5.5) c = index==speed ? vec3(1.,.08,.04) : vec3(.095);
+    }
+  } else if(surface==9) {
+    c = base*(.46+.33*sin(atan(d.y,d.x)*2.))+.024*grain;
+  } else if(surface==11) {
+    c *= .72+.25*cos(p.y*3.);
+  }
+  if(surface!=3 && surface!=6 && surface!=10) {
+    float glow = power * bell((rad-24.)/46.) * smoothstep(25.,60.,p.y);
+    c += red*glow*(.12+.32*max(0.,N.y)+.2*chrome.r);
+  }
+  outColor = vec4(c,1.);
+}`));
+gl.linkProgram(program);
+if (!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);
+const uniform = name => gl.getUniformLocation(program, name);
+gl.uniform1f(uniform('spindle'), hub);
+
+// Mesh builders. Each profile is a stack of [height, radius] points.
+let vertices = [];
+const sub = (a,b) => a.map((x,i)=>x-b[i]);
+const cross = (a,b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+const unit = a => a.map(x=>x/Math.hypot(...a));
+const add = (a,b,t=1) => a.map((x,i)=>x+t*b[i]);
+const rgb = hex => [hex>>16,hex>>8&255,hex&255].map(v=>v/255);
+function quad(a,b,c,d,na,nb,col,kind) {
+  const tint = rgb(col);
+  for(const [point,normal] of [[a,na],[b,nb],[c,nb],[a,na],[c,nb],[d,na]]) {
+    vertices.push(...point,...normal,...tint,kind);
+  }
+}
+function lathe(x,z,profile,col,kind=0,steps=96) {
+  for(let i=1;i<profile.length;i++) {
+    const [y0,r0] = profile[i-1], [y1,r1] = profile[i];
+    const [nx,ny] = unit([y1-y0,r0-r1]);
+    let a,b,n;
+    for(let j=0;j<=steps;j++) {
+      const t=j*TAU/steps, u=Math.cos(t), v=Math.sin(t);
+      const c=[x+r0*u,y0,z+r0*v], d=[x+r1*u,y1,z+r1*v], m=[nx*u,ny,nx*v];
+      if(j) quad(a,c,d,b,n,m,col,kind);
+      a=c; b=d; n=m;
+    }
+  }
+}
+function cylinder(x,z,y0,y1,r,col,kind=0,steps=64) {
+  lathe(x,z,[[y0,0],[y0,r],[y1,r],[y1,0]],col,kind,steps);
+}
+// Rounded rectangular extrusion with optional bevel and printed top surface.
+function box(x,z,y,w,l,h,r,col,kind=0,bevel=0,angle=0,topKind=kind) {
+  const cos=Math.cos(angle), sin=Math.sin(angle);
+  const rotate=(a,b,c)=>[cos*a-sin*c,b,cos*c+sin*a];
+  const point=(a,b,c)=>add([x,y,z],rotate(a,b,c));
+  const edges=[];
+  for(let i=0;i<4;i++) {
+    const sx=(i===0||i===3)?1:-1, sz=i<2?1:-1;
+    const steps=r>4?12:4;
+    for(let j=0;j<=steps;j++) {
+      const a=(i+j/steps)*PI/2, u=Math.cos(a), v=Math.sin(a);
+      const px=sx*(w/2-r)+r*u, pz=sz*(l/2-r)+r*v;
+      edges.push([point(px,0,pz),point(px,h-bevel,pz),point(px-bevel*u,h,pz-bevel*v),rotate(u,0,v)]);
+    }
+  }
+  const up=[0,1,0], center=[x,y+h,z];
+  edges.forEach(([a,b,c,n],i)=>{
+    const [d,e,f,m]=edges[(i+1)%edges.length];
+    quad(a,d,e,b,n,m,col,kind);
+    if(bevel) quad(b,e,f,c,unit(add(n,up)),unit(add(m,up)),col,kind);
+    quad(c,f,center,center,up,up,col,topKind);
+  });
+}
+// Circular tubing follows a centreline. A transported frame avoids twisting at bends.
+function tube(points,r,col,kind=1,steps=24) {
+  let prev, side=[1,0,0];
+  points.forEach((p,i)=>{
+    const tangent=unit(sub(points[Math.min(i+1,points.length-1)], points[Math.max(0,i-1)]));
+    if(Math.abs(tangent[0])>.999) side=[0,1,0];
+    const binormal=unit(cross(side,tangent));
+    side=unit(cross(tangent,binormal));
+    const ring=[];
+    for(let j=0;j<=steps;j++) {
+      const angle=j*TAU/steps;
+      const n=add(side.map(x=>x*Math.cos(angle)),binormal,Math.sin(angle));
+      ring.push([add(p,n,r),n]);
+      if(prev && j) quad(prev[j-1][0],prev[j][0],ring[j][0],ring[j-1][0],ring[j-1][1],ring[j][1],col,kind);
+    }
+    prev=ring;
+  });
+}
+function mesh() {
+  const array=gl.createVertexArray();
+  gl.bindVertexArray(array);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+  [3,3,3,1].forEach((size,i)=>{
+    gl.vertexAttribPointer(i,size,gl.FLOAT,false,40,i*12);
+    gl.enableVertexAttribArray(i);
+  });
+  const count=vertices.length/10;
+  vertices=[];
+  return () => { gl.bindVertexArray(array); gl.drawArrays(gl.TRIANGLES,0,count) };
+}
+
+const black=0x141519, rubber=0x090a0d, steel=0x92969d, silver=0xd9dadf, graphite=0x32353b;
+const feet=[];
+for(const x of [-187,187]) for(const z of [-139,139]) {
+  feet.push([x,-60,z]);
+  lathe(x,z,[[-60,24],[-58,28],[-51,28],[-50,26],[-46,26],[-43,30],[-36,30]],black,11);
+  lathe(x,z,[[-52,28],[-51,28.5],[-50,28]],steel,1);
+}
+box(0,0,-43,446,342,17,15,0x15161a,11,3);
+box(0,0,-29,452,348,6,14,0x050608);
+box(0,0,-24,460,356,23,14,0x35373f,0,1.8);
+box(0,0,-2,460,356,2,14,0x494c55,1,1.3,0,2);
+lathe(hub,0,[[0,168],[1,168],[2,166],[2,0]],rubber,0,192);
+
+// Mains switch, strobe illuminator, start/stop and speed keys.
+cylinder(-201,98,0,4,16,black);
+cylinder(-201,98,4,7,14,0xff2615,7);
+lathe(-201,98,[[7,15],[15,15],[17,13],[17,0]],graphite,1);
+cylinder(-201,98,17,18,11,black);
+box(-201,98,18,2,18,.4,.4,silver,0,0,.52);
+box(-199,146,0,39,39,2,4,rubber);
+box(-199,146,2,35,35,4,3,steel,1,1.6,0,8);
+box(-199,135,6,16,2,.4,1,0xff3020,7);
+for(let i=0;i<3;i++) {
+  const x = -158+23*i;
+  box(x,160,0,23,17,1,2,rubber);
+  box(x,160,1,21,15,3,1.5,steel,1,1,0,8);
+}
+cylinder(-18,164,0,4,7,black);
+cylinder(-18,164,4,16,5.8,silver,1);
+cylinder(-18,164,16,17,5.5,graphite,1);
+cylinder(-2,164,0,3,4,steel,1);
+
+// Pitch slot, zero indicator and cue light.
+box(198,53,0,6,176,1,2,rubber);
+box(179,53,0,4,2,1,.6,0xff331c,7);
+cylinder(198,158,0,1,8,black);
+cylinder(198,158,1,3,6,steel,1);
+for(const [x,z] of [[-211,-159],[211,-159],[211,162],[-222,117],[127,155]]) {
+  cylinder(x,z,0,.55,2.7,black,1,24);
+  box(x,z,.55,.75,3.8,.2,.3,rubber,0,0,x);
+}
+
+// Tonearm bearing, gimbal cradle, counterweight and anti-skate dial.
+const ax=159, az=-99;
+lathe(ax,az,[[0,47],[4,47],[6,44],[6,0]],black);
+cylinder(ax,az,6,10,42,graphite,1);
+lathe(ax,az,[[10,40],[16,40],[17,38],[17,0]],black);
+cylinder(ax,az,17,20,30,graphite,1);
+cylinder(ax,az,20,39,14,steel,1);
+cylinder(ax,az,39,51,13,black,1);
+for(let i=0;i<60;i++) {
+  const a=i*TAU/60;
+  box(ax+36*Math.sin(a),az+36*Math.cos(a),17,.8,i%5?2.5:5,.3,.2,steel,0,0,-a);
+}
+cylinder(194,-63,0,13,12,black);
+cylinder(194,-63,13,15,11,steel,1);
+cylinder(194,-63,15,21,10,graphite,1);
+box(194,-68,21,1,7,.2,.2,silver);
+const armDir=unit([-.43,0,1]), side=[armDir[2],0,-armDir[0]];
+const pivot=[ax,51,az];
+function sleeve(center,dir,lo,hi,r,color,kind=1) {
+  const a=add(center,dir,lo), b=add(center,dir,hi);
+  tube([a,b],r,color,kind,40);
+  for(const end of [a,b]) {
+    const up=[0,1,0], right=cross(up,dir);
+    let last;
+    for(let i=0;i<=40;i++) {
+      const t=i*TAU/40;
+      const p=add(add(end,up,r*Math.sin(t)),right,r*Math.cos(t));
+      const n=end===a ? dir.map(v=>-v):dir;
+      if(last) quad(last,p,end,end,n,n,color,kind);
+      last=p;
+    }
+  }
+}
+sleeve(pivot,armDir,-65,22,6,silver);
+sleeve(pivot,armDir,-63,-37,16,steel);
+for(let i=0;i<5;i++) sleeve(pivot,armDir,-63+3*i,-61.7+3*i,16.3,graphite);
+sleeve(pivot,armDir,-41,-31,17,black);
+sleeve(pivot,armDir,-31,-30,16,silver);
+sleeve(pivot,armDir,-13,13,11,graphite);
+const hoop=[];
+for(let i=0;i<=64;i++) {
+  const t=i*TAU/64;
+  hoop.push(add([ax,51+Math.sin(t)*23,az],side,Math.cos(t)*23));
+}
+tube(hoop,4.5,0xa2a4a8);
+for(const sign of [-1,1]) {
+  sleeve(pivot,side,sign*10,sign*26,6,graphite);
+  sleeve(pivot,side,sign*26,sign*29,5,silver);
+  sleeve(pivot,side,sign*29,sign*30,3,black);
+}
+cylinder(ax,az,75,78,6,black,1);
+cylinder(ax,az,78,79,4,steel,1);
+cylinder(161,-20,0,35,6,black);
+cylinder(161,-20,33,40,8,graphite,1);
+box(154,-20,40,26,6,5,2,black);
+box(165,-20,43,4,6,16,1,black);
+const curve=[];
+for(let j=0;j<=60;j++) {
+  const t=j/60, u=1-t;
+  curve.push([ax*u*u*u+3*133*u*u*t+3*148*u*t*t+89*t*t*t,51-7*t,az+134*t]);
+}
+tube(curve,4.7,silver);
+const socket=[89,44,35], headDir=unit([-1,0,.82]);
+sleeve(socket,headDir,-5,9,6.6,graphite);
+sleeve(socket,headDir,-2,1,6.8,silver);
+sleeve(socket,headDir,3,5,6.8,steel);
+box(70,50,37,17,35,9,3,black,0,1.8,.88);
+box(65,54,30,13,19,8,2,graphite,0,1,.88);
+box(62,56,28,12,11,5,1.5,0xe02215,0,1,.88);
+tube([[59,29,58],[58,26,59]],.65,steel);
+tube([[75,45,54],[83,48,66],[89,55,72],[94,55,77]],1.8,steel);
+for(const i of [-1,1]) cylinder(65+i*4,54+i*4,46,47,1.7,steel,1,20);
+const deck = mesh();
+
+// Separate fader geometry moves with pitch.
+box(198,53,1,25,15,8,2,black,0,1.4);
+box(198,53,9,24,12,2,1.4,steel,1,1);
+box(198,53,11,23,2,.5,.5,rubber);
+const fader=mesh();
+
+// Platter, mat and vinyl.
+const disc=(profile,col,kind=1)=>lathe(hub,0,profile,col,kind,224);
+disc([[2,160],[3,163],[5,163]],steel);
+disc([[19,160.8],[20.6,160.8],[22,159],[22,0]],silver);
+disc([[22,156],[24,156],[24,0]],rubber,0);
+disc([[24,149],[24.6,150],[25.4,150],[26,149.5]],graphite);
+disc([[26,149.5],[26,51.9]],black,3);
+
+// Stabilizer with chamfers, knurled grip and thirteen recessed emitters.
+disc([[26.2,38],[28,39],[30,39],[31,37]],black,0);
+disc([[31,37],[32,38],[33.5,38],[34,36]],silver);
+disc([[34,36],[37,34],[41,34],[42,37]],graphite);
+disc([[56,37],[57.5,37],[59.5,35],[59.5,34]],silver);
+disc([[59.5,21],[60,20],[60,0]],graphite);
+disc([[60,18],[60.25,18],[60.25,0]],0x4e5056,9);
+cylinder(hub,0,60.25,61,5,steel,1);
+cylinder(hub,0,61,63,3.4,silver,1);
+// These cylindrical surfaces are rotationally symmetric. Rotate their
+// material coordinates, keeping the depth of every sample unchanged.
+const fixedPlatter=mesh();
+disc([[5,162.8],[19,160.8]],black,4);
+disc([[26,52],[26.2,0]],0xb1120c,6);
+disc([[42,37],[56,37]],0x4b4d51,5);
+disc([[lampY,34],[lampY,20]],0x3e3d40,10);
+const platter=mesh();
+
+// Draw deck printing, contact shadows and the paper label once at high resolution.
+function artwork(name,index,width,height,scale,draw) {
+  const canvas=document.createElement('canvas');
+  canvas.width=width*scale;
+  canvas.height=height*scale;
+  const ctx=canvas.getContext('2d');
+  ctx.translate(canvas.width/2,canvas.height/2);
+  ctx.scale(scale,scale);
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  draw(ctx);
+  gl.activeTexture(gl.TEXTURE0+index);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.uniform1i(uniform(name),index);
+}
+function spot(ctx,x,y,r,color) {
+  const gradient=ctx.createRadialGradient(x,y,0,x,y,r);
+  gradient.addColorStop(0,color);
+  gradient.addColorStop(1,'transparent');
+  ctx.fillStyle=gradient;
+  ctx.fillRect(x-r,y-r,2*r,2*r);
+}
+artwork('printMap',0,460,356,5,ctx=>{
+  const shade=ctx.createRadialGradient(hub+2,4,157,hub+2,4,185);
+  shade.addColorStop(0,'#000');
+  shade.addColorStop(.4,'#0009');
+  shade.addColorStop(1,'#0000');
+  ctx.fillStyle=shade;
+  ctx.fillRect(-230,-178,460,356);
+  for(const [x,z,r] of [[ax+4,az+3,68],[197,-59,23],[-198,101,26],[160,-19,18],[-18,165,14]]) {
+    spot(ctx,x,z,r,'#000');
+  }
+  ctx.filter='blur(18px)';
+  ctx.lineWidth=16;
+  ctx.beginPath();
+  curve.forEach(([x,y,z])=>ctx.lineTo(x+7,z+6));
+  ctx.strokeStyle='#0008';ctx.stroke();
+  ctx.filter='none';
+  ctx.fillStyle='#dedfe3';
+  ctx.font='bold 4.7px Arial, sans-serif';
+  ctx.fillText('START • STOP',-199,122);
+  ctx.fillText('POWER',-201,75);
+  ctx.fillText('OFF     ON',-201,80);
+  ['33','45','78'].forEach((text,i)=>ctx.fillText(text,-158+i*23,147));
+  ctx.fillText('PITCH ADJ.',198,-44);
+  ctx.fillText('RESET',198,170);
+  for(let i=-16;i<=16;i++) {
+    const z=53+i*5, major=i%2===0;
+    ctx.fillRect(major?184:188,z,5+(major?4:0),.55);
+    ctx.fillRect(203,z,5+(major?4:0),.55);
+    if(major) ctx.fillText(i>0?'+'+i/2:i/2,219,z);
+  }
+  ctx.font='italic bold 9px Arial, sans-serif';
+  ctx.fillText('PHASE 13',-184,-154);
+  ctx.font='bold 4.2px Arial, sans-serif';
+  ctx.fillText('DIRECT DRIVE SYSTEM',-184,-145);
+  ctx.fillText('QUARTZ',150,144);
+});
+artwork('recordMap',1,104,104,10,ctx=>{
+  ctx.fillStyle='#e12822';
+  ctx.fillRect(-52,-52,104,104);
+  ctx.fillStyle='#800e0e';
+  ctx.fillRect(-52,-52,104,52);
+  ctx.fillStyle='#fff0e2';
+  for(let i=0;i<5;i++)ctx.fillRect(-49+i*1.6,-4,1,8);
+  ctx.font='bold 6px Arial, sans-serif';
+  ctx.fillText('A',45,1);
+  ctx.fillText('PHASE   /   13',0,44);
+  ctx.font='bold 3.8px Arial, sans-serif';
+  ctx.fillText('S T E R E O     •     P H   –   1 3',0,-44);
+  ctx.strokeStyle='#ffbba4';
+  ctx.lineWidth=.25;
+  ctx.beginPath();ctx.arc(0,0,50.2,0,TAU);ctx.stroke();
+});
+
+// Orbit camera and viewport fitting.
+const studio=$('studio').getContext('2d'), light=$('light').getContext('2d');
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+const clamp=(x,lo,hi)=>Math.max(lo,Math.min(x,hi));
+function home() {
+  return {yaw:.29, elevation:innerWidth/innerHeight<.82 ? .84 : .54, zoom:1};
+}
+let camera=home(), width,height,dpr,frame,project,scale;
+const distance=1070;
+const bounds=[];
+for (const x of [-225,225]) for(const y of [-43,0]) for(const z of [-173,173]) bounds.push([x,y,z]);
+bounds.push(...feet,[159,79,-99],[183,67,-158]);
+function setCamera() {
+  const {yaw,elevation,zoom}=camera;
+  const right=[Math.cos(yaw),0,-Math.sin(yaw)];
+  const dir=[Math.sin(yaw)*Math.cos(elevation),Math.sin(elevation),Math.cos(yaw)*Math.cos(elevation)];
+  const up=cross(dir,right);
+  const local=p=>{
+    const f=distance/(distance-dot(p,dir));
+    return [dot(p,right)*f,-dot(p,up)*f];
+  };
+  const corners=bounds.map(local);
+  const xs=corners.map(v=>v[0]),ys=corners.map(v=>v[1]);
+  const left=Math.min(...xs),top=Math.min(...ys);
+  const w=Math.max(...xs)-left,h=Math.max(...ys)-top;
+  scale=zoom*Math.min(frame.width/w,frame.height/h);
+  const cx=width/2-(left+w/2)*scale;
+  const cy=frame.top+frame.height/2-(top+h/2)*scale;
+  project=p=>{
+    const [x,y]=local(p);
+    return [cx+scale*x,cy+scale*y];
+  };
+  gl.uniform3fv(uniform('right'),right);
+  gl.uniform3fv(uniform('up'),up);
+  gl.uniform3fv(uniform('eye'),dir.map(x=>x*distance));
+  gl.uniform4f(uniform('projection'),2*scale*distance/width,2*scale*distance/height,2*cx/width-1,1-2*cy/height);
+  backdrop();
+  dirty=true;
+}
+function resize() {
+  if(width && (width/height<.82)!==(innerWidth/innerHeight<.82)) camera=home();
+  width=scene.clientWidth; height=scene.clientHeight;
+  dpr=Math.min(devicePixelRatio,2,Math.sqrt(4500000/(width*height)));
+  frame=$('frame').getBoundingClientRect();
+  for(const canvas of [scene,studio.canvas,light.canvas]) {
+    canvas.width=Math.round(width*dpr);
+    canvas.height=Math.round(height*dpr);
+  }
+  for(const ctx of [studio,light]) ctx.scale(dpr,dpr);
+  gl.viewport(0,0,scene.width,scene.height);
+  setCamera();
+}
+
+let playing=true, lasers=true, selected=0, pitch=0, angle=0, dirty=true;
+let tilt=0, pan=0;
+let chasing=false, chasePhase=0, litMask=0;
+const chaseSpeed=$('chaseSpeed'), chaseLength=$('chaseLength');
+const indicators=lamps.map(()=>$('lights').appendChild(document.createElement('i')));
+const maskLocation=uniform('litMask');
+// The same emitter bits drive the lenses, light beams and control panel.
+function updateLights() {
+  const first=(Math.floor(chasePhase)+count)%count;
+  const length=chasing ? chaseLength.valueAsNumber : count;
+  let mask=0;
+  if(lasers) {
+    for(let i=0;i<length;i++) mask |= 1<<((first+i)%count);
+  }
+  if(mask===litMask) return false;
+  litMask=mask;
+  gl.uniform1i(maskLocation,mask);
+  indicators.forEach((dot,i)=>dot.classList.toggle('lit',!!(mask & (1<<i))));
+  return true;
+}
+const speeds=[100/3,45,78];
+const rpm=()=>playing ? speeds[selected]*(1+pitch/100) : 0;
+const buttons=Array.from(document.querySelectorAll('.options button'));
+function sync() {
+  $('actual').value=rpm().toFixed(2);
+  $('play').setAttribute('aria-label',playing?'Pause':'Play');
+  $('lasers').setAttribute('aria-checked',lasers);
+  $('chaser').setAttribute('aria-checked',chasing);
+  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',selected===i));
+  gl.uniform1i(uniform('speed'),selected);
+  gl.uniform1f(uniform('motor'),playing?1:0);
+  gl.uniform1f(uniform('power'),lasers ? (chasing ? Math.sqrt(chaseLength.valueAsNumber/count) : 1) : 0);
+  dirty=true;
+}
+buttons.forEach((b,i)=>b.onclick=()=>{selected=i; sync()});
+$('play').onclick=()=>{playing=!playing; sync()};
+$('lasers').onclick=()=>{lasers=!lasers; sync(); backdrop()};
+$('chaser').onclick=()=>{chasing=!chasing; chasePhase=0; sync()};
+function fillTrack(input) {
+  const span=input.max-input.min;
+  const origin=Math.max(0,-input.min/span)*100;
+  const position=(input.valueAsNumber-input.min)/span*100;
+  const track=input.parentElement.style;
+  track.setProperty('--lo',Math.min(origin,position)+'%');
+  track.setProperty('--hi',Math.max(origin,position)+'%');
+}
+function showChaseSettings() {
+  const rate=chaseSpeed.valueAsNumber, length=chaseLength.valueAsNumber;
+  const unit=Math.abs(rate)===1 ? ' step' : ' steps';
+  $('rateValue').firstElementChild.textContent=(rate>0?'+':'')+rate;
+  $('rateValue').lastElementChild.textContent=unit;
+  $('lengthValue').textContent=length+'/'+count;
+  chaseSpeed.setAttribute('aria-valuetext',rate+unit+' per second');
+  chaseLength.setAttribute('aria-valuetext',length+' of '+count+' lasers');
+  fillTrack(chaseSpeed);
+  fillTrack(chaseLength);
+}
+chaseSpeed.ondblclick=$('rateValue').onclick=()=>{chaseSpeed.value=0; chaseSpeed.oninput()};
+chaseSpeed.oninput=chaseLength.oninput=()=>{
+  chasing=true;
+  showChaseSettings();
+  sync();
+};
+function bindSlider(id,resetId,apply) {
+  const input=$(id), reset=$(resetId);
+  input.oninput=()=>{
+    const value=input.valueAsNumber;
+    const text=id==='pitch' ? (value>=0?'+':'')+value.toFixed(1)+'%' : (value>0?'+':'')+value+'°';
+    reset.firstElementChild.textContent=text;
+    input.setAttribute('aria-valuetext',text);
+    fillTrack(input);
+    apply(value);
+  };
+  input.ondblclick=reset.onclick=()=>{input.value=0; input.oninput()};
+  input.oninput();
+}
+$('reset').onclick=()=>{camera=home();setCamera()};
+if(!document.fullscreenEnabled) $('full').style.display='none';
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+document.onfullscreenchange=()=>$('full').setAttribute('aria-label',document.fullscreenElement?'Exit fullscreen':'Enter fullscreen');
+function move(dx,dy,ratio=1){
+  camera.yaw-=dx*.006;
+  camera.elevation=clamp(camera.elevation+dy*.005,.20,1.52);
+  camera.zoom=clamp(camera.zoom*ratio,.55,2.7);
+  setCamera();
+}
+const pointers=new Map();
+const span=()=>Math.hypot(...sub(...pointers.values()));
+scene.onpointerdown=e=>{
+  scene.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId,[e.clientX,e.clientY]);
+};
+scene.onlostpointercapture=e=>pointers.delete(e.pointerId);
+scene.onpointermove=e=>{
+  const prev=pointers.get(e.pointerId);
+  if(!prev) return;
+  const old=pointers.size===2 && span();
+  pointers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(pointers.size===1) move(e.clientX-prev[0],e.clientY-prev[1]);
+  if(old) move(0,0,span()/old);
+};
+scene.addEventListener('wheel',e=>{
+  e.preventDefault();
+  move(0,0,Math.exp(-e.deltaY*(e.deltaMode ? .04 : .0012)));
+},{passive:false});
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space' && !e.target.closest('button')) {
+    e.preventDefault();
+    if(!e.repeat) $('play').click();
+  }
+  if(e.target!==scene) return;
+  const step={ArrowLeft:[20,0],ArrowRight:[-20,0],ArrowUp:[0,20],ArrowDown:[0,-20],'+':[0,0,1.1],'=':[0,0,1.1],'-':[0,0,1/1.1]}[e.key];
+  if(step) {e.preventDefault();move(...step)}
+});
+
+// Studio atmosphere and shadows sit behind the opaque model.
+function backdrop() {
+  const ctx=studio;
+  ctx.clearRect(0,0,width,height);
+  const [x,y]=project([hub,lampY,0]);
+  if(lasers) {
+    spot(ctx,x,y*.48,Math.max(260,scale*223),'rgba(144,6,9,.29)');
+    let seed=812;
+    const random=()=>((seed=seed*16807%2147483647)/2147483647);
+    for(let i=0;i<420;i++) {
+      const px=x+(random()-.5)*scale*425,py=y*random();
+      const a=random()*.48*Math.max(0,1-Math.abs(x-px)/(scale*212));
+      ctx.fillStyle='rgba(255,87,76,'+a+')';
+      ctx.beginPath();ctx.arc(px,py,random()*1.25,0,TAU);ctx.fill();
+    }
+  }
+  ctx.save();
+  ctx.fillStyle='#000';
+  function shadow(blur,alpha,extent) {
+    ctx.filter='blur('+Math.max(1,blur*scale*dpr)+'px)';
+    ctx.globalAlpha=alpha;
+    ctx.beginPath();
+    for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+      ctx.lineTo(...project([a*(216+extent),-60,b*(166+extent)]));
+    }
+    ctx.closePath();ctx.fill();
+  }
+  shadow(30,.83,8);shadow(9,.83,-6);
+  ctx.filter='none';
+  for(const foot of feet) spot(ctx,...project(foot),scale*50,'black');
+  ctx.restore();
+}
+function beams(c,s) {
+  const ctx=light;
+  ctx.clearRect(0,0,width,height);
+  if(!lasers) return;
+  ctx.globalCompositeOperation='lighter';
+  const [cx,cy]=project([hub,lampY,0]);
+  spot(ctx,cx,cy,95*scale,'rgba(200,0,0,.24)');
+  // Measure both slopes from vertical in each emitter's rotating frame.
+  // (x,z) points out from the spindle and (-z,x) points clockwise.
+  const rise=200;
+  const radius=lampRadius+rise*Math.tan(tilt*PI/180);
+  const sideways=rise*Math.tan(pan*PI/180);
+  for(let i=0;i<count;i++) {
+    if(!(litMask & (1<<i))) continue;
+    const [u,v]=lamps[i];
+    const x=c*u-s*v, z=c*v+s*u;
+    const [a,b]=project([hub+x*lampRadius,lampY,z*lampRadius]);
+    const [ex,ey]=project([hub+x*radius-z*sideways,lampY+rise,z*radius+x*sideways]);
+    const angle=Math.atan2(ey-b,ex-a);
+    const length=Math.hypot(width,height)*2;
+    ctx.save();
+    ctx.translate(a,b);
+    ctx.rotate(angle);
+    const glow=Math.max(6,scale*9);
+    const grad=ctx.createLinearGradient(0,-glow,0,glow);
+    for(const [offset,alpha] of [[0,0],[.32,.08],[.45,.32],[.5,.75],[.55,.32],[.68,.08],[1,0]]) {
+      grad.addColorStop(offset,'rgba(255,0,0,'+alpha+')');
+    }
+    ctx.fillStyle=grad;
+    ctx.fillRect(0,-glow,length,glow*2);
+    const core=ctx.createLinearGradient(0,0,Math.max(250,cy*1.35),0);
+    core.addColorStop(0,'#ffd9b6');
+    core.addColorStop(.12,'#ff7461');
+    core.addColorStop(1,'#ff1711');
+    ctx.fillStyle=core;
+    const r=clamp(scale*.45,.55,1.8);
+    ctx.fillRect(0,-r,length,r*2);
+    ctx.restore();
+    spot(ctx,a,b,16*scale,'rgba(255,5,0,.86)');
+    spot(ctx,a,b,5.5*scale,'#ff6144');
+    spot(ctx,a,b,2.4*scale,'#fff');
+  }
+  ctx.globalCompositeOperation='source-over';
+}
+const rotateLocation=uniform('rotation'), slideLocation=uniform('slide');
+gl.enable(gl.DEPTH_TEST);
+gl.depthFunc(gl.LEQUAL);
+function render() {
+  const c=Math.cos(angle),s=Math.sin(angle);
+  // Preserve the deck, grooves, reflections and depth between changes of
+  // view or controls. Only the spinning markings and beams need repainting.
+  if(dirty) {
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.uniform2f(rotateLocation,1,0);
+    gl.uniform1f(slideLocation,0);
+    deck();
+    gl.uniform1f(slideLocation,pitch*10);
+    fader();
+    gl.uniform1f(slideLocation,0);
+    fixedPlatter();
+  }
+  gl.uniform2f(rotateLocation,c,s);
+  platter();
+  beams(c,s);
+}
+let lastTime;
+function tick(now) {
+  const seconds=(now-(lastTime ?? now))/1000;
+  lastTime=now;
+  angle=(angle+seconds*rpm()*TAU/60)%TAU;
+  if(chasing) chasePhase=(chasePhase+seconds*chaseSpeed.valueAsNumber)%count;
+  const lightsChanged=updateLights();
+  if(playing || dirty || lightsChanged) {
+    render();
+    dirty=false;
+  }
+  requestAnimationFrame(tick);
+}
+window.addEventListener('resize',resize);
+resize();
+showChaseSettings();
+bindSlider('pitch','zero',value=>{pitch=value; sync()});
+bindSlider('tilt','zeroTilt',value=>{tilt=value; if(!playing) beams(Math.cos(angle),Math.sin(angle))});
+bindSlider('pan','zeroPan',value=>{pan=value; if(!playing) beams(Math.cos(angle),Math.sin(angle))});
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>
