@@ -1,9 +1,11 @@
 # GLB2 LED Playground
 
-Publish **simulator.html** on a static web server. For local testing, run
+Publish **simulator.html** and **simulator-3d.js** in the same directory on
+a static web server. The folded preview also works with the HTML file alone.
+For local testing, run
 `python3 -m http.server 8000 --bind 127.0.0.1` in this directory and open
-[the simulator](http://127.0.0.1:8000/simulator.html). Only the HTML file needs to be
-published. Keep the hardware sketches private because they contain Wi-Fi settings.
+[the simulator](http://127.0.0.1:8000/simulator.html).
+Keep the hardware sketches private because they contain Wi-Fi settings.
 
 CodeMirror 5.65.16 loads from cdnjs for syntax highlighting. A plain text editor
 works without it. Presets and simulation run in the browser. No controller,
@@ -24,6 +26,22 @@ sandbox. JavaScript can access worker APIs including network requests.
 Host the page on an isolated static origin without sensitive services.
 If using a content security policy, the runner needs blob workers and dynamic
 JavaScript compilation, and the page uses inline scripts and styles.
+
+## 3D preview
+
+Select **3D** beside **Strip preview** to see the strip wrapped around a
+horizontal cylinder. Try **Rainbow wave** to see the path of the strip.
+Pause the effect and use **Rotation** to see the LEDs on the far side.
+Move the pointer over a visible LED to check its index and color.
+
+- **Diameter** sets the cylinder diameter as a percentage of its length.
+- **Strip angle** measures the slope from a ring around the cylinder.
+  Increase the angle to put more space between turns.
+- **Rotation** turns the cylinder around its long axis.
+
+The preview distributes the selected number of LEDs evenly along the wrap.
+Switching views or adjusting these three sliders keeps the current frame
+and playback state. These settings only affect the preview.
 
 ## What runs each step
 

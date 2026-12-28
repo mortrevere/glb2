@@ -31,7 +31,7 @@ hr{border:none;border-top:1px solid var(--line);margin:20px 0}
 #newPreset{border:1px dashed #464d60;justify-content:center;margin-top:8px;color:var(--accent)}
 article{padding:22px;min-width:0}
 section,dialog{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.preview{background:radial-gradient(ellipse at center,#171d28,#101219);position:relative}
+.preview{background:radial-gradient(ellipse at center,#171d28,#101219);position:relative;container-type:inline-size}
 .bar,footer{padding:14px 18px}
 footer{border-top:1px solid var(--line);background:var(--panel);gap:7px}
 #status{font:12px monospace;color:var(--soft)}
@@ -40,6 +40,30 @@ footer{border-top:1px solid var(--line);background:var(--panel);gap:7px}
 input[type=number]{width:75px;padding:4px 6px;font:14px monospace}
 input[type=range]{width:145px;margin:0;height:18px}
 canvas{display:block;width:100%;height:clamp(170px,24vh,300px)}
+#stripView{position:relative;isolation:isolate}
+#glow{position:absolute;inset:0;height:100%;pointer-events:none;mix-blend-mode:screen;mix-blend-mode:plus-lighter}
+canvas:not(.cylinder) + #glow{display:none}
+#view3d{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px;font-weight:600}
+#show3d{appearance:none;cursor:pointer;margin:0;width:30px;height:17px;border-radius:12px;background:#464d60;padding:3px}
+#show3d:before{content:'';display:block;width:11px;height:11px;border-radius:50%;background:#eef1fa}
+#show3d:checked{background:var(--accent)}
+#show3d:checked:before{transform:translateX(13px);background:#15200d}
+#show3d:disabled{opacity:.45;cursor:default}
+canvas.cylinder{height:clamp(220px,36vh,460px);max-height:54cqw}
+#geometry:not([hidden]){display:grid;grid-template-columns:repeat(3,1fr);gap:12px 30px;padding:8px 20px 16px}
+#geometry label{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;color:var(--soft);font-size:13px}
+#geometry input{width:100%;margin:0}
+#geometry output{min-width:5ch;text-align:right;font:13px monospace;color:#eff1f7}
+@container (min-width:521px) and (max-width:800px){
+  #geometry label{grid-template-columns:1fr auto}
+  #geometry input{grid-row:2;grid-column:span 2}
+}
+@container (max-width:520px){
+  #stripLength{width:100%}
+  #lengthSlider{flex:1}
+  #geometry:not([hidden]){grid-template-columns:1fr;padding:8px 12px 16px}
+  #geometry label{grid-template-columns:12ch 1fr auto}
+}
 #tip{position:absolute;background:black;padding:5px 9px;border-radius:5px;pointer-events:none;font:12px monospace}
 h1{font-size:21px;margin:0;overflow-wrap:anywhere}
 .title{margin:20px 0 14px}
@@ -99,8 +123,19 @@ code,pre{color:var(--accent);white-space:pre-wrap}
 <article>
 <div id="notice" role="alert"></div>
 <section class="preview">
-<div class="row bar"><h2>Strip preview</h2><label class="push" for="lengthSlider">LEDs</label><input id="lengthSlider" type="range" min="1" max="1000" value="240"><input id="lengthBox" aria-label="LED count" type="number" min="1" max="1000" value="240"></div>
-<canvas aria-label="Folded LED strip"></canvas><output id="tip" hidden></output>
+<div class="row bar"><h2>Strip preview</h2>
+<label id="view3d"><input id="show3d" type="checkbox" role="switch" aria-controls="geometry" disabled>3D</label>
+<div class="row push" id="stripLength"><label for="lengthSlider">LEDs</label><input id="lengthSlider" type="range" min="1" max="1000" value="240"><input id="lengthBox" aria-label="LED count" type="number" min="1" max="1000" value="240"></div></div>
+<div id="stripView">
+<canvas id="strip" aria-label="Folded LED strip"></canvas>
+<canvas id="glow" aria-hidden="true"></canvas>
+<output id="tip" hidden></output>
+</div>
+<div id="geometry" hidden>
+  <label title="Diameter as a percentage of cylinder length">Diameter<input id="diameter" aria-label="Diameter" type="range" min="12" max="45" value="23"><output for="diameter"></output></label>
+  <label title="Angle from a ring around the cylinder">Strip angle<input id="stripAngle" aria-label="Strip angle" type="range" min="4" max="30" value="9"><output for="stripAngle"></output></label>
+  <label>Rotation<input id="rotation" aria-label="Rotation" type="range" min="-180" max="180" value="0"><output for="rotation"></output></label>
+</div>
 <footer><button id="run" class="primary">▶ &nbsp; Run</button><button id="pause">Ⅱ &nbsp; Pause</button><button id="restart">↻ Restart</button><button id="off">■ &nbsp; Off</button><span class="push" id="status">Off</span></footer>
 </section>
 <div class="row title"><div><h1 id="name"></h1><div id="description" class="muted"></div></div>
@@ -150,6 +185,7 @@ const mode = select("Mode", ["Left", "Right"]);</pre>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+<script defer src="simulator-3d.js"></script>
 <script id="simulatorCore">
 'use strict';
 const colorLine = 'const color = colorPicker("Color", "#ff0000");';
@@ -718,7 +754,23 @@ ${controlAPI}
 const $ = id => document.getElementById(id);
 const workerURL=URL.createObjectURL(new Blob([workerSource],{type:'text/javascript'}));
 let count=240, pixels=[], points=[], radius, paintPending=false;
-const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+const canvas=$('strip'), ctx=canvas.getContext('2d');
+let cylinder;
+function updateView(){
+  const enabled=$('show3d').checked;
+  $('geometry').hidden=!enabled;
+  $('tip').hidden=true;
+  canvas.classList.toggle('cylinder',enabled);
+  canvas.setAttribute('aria-label',enabled?'LED strip around a cylinder':'Folded LED strip');
+  for(const slider of document.querySelectorAll('#geometry input')){
+    const text=slider.value+(slider.id==='diameter'?'%':'°');
+    slider.nextElementSibling.value=text;
+    slider.setAttribute('aria-valuetext',text);
+  }
+  paint();
+}
+$('show3d').onchange=updateView;
+$('geometry').oninput=updateView;
 function paint(){
   if(paintPending)return;
   paintPending=true;
@@ -730,6 +782,10 @@ function paint(){
     }
     ctx.setTransform(dpr,0,0,dpr,0,0);
     ctx.clearRect(0,0,w,h);
+    if(cylinder&&$('show3d').checked){
+      cylinder.draw(ctx,w,h,dpr,pixels,count,+$('diameter').value,+$('stripAngle').value,+$('rotation').value);
+      return;
+    }
     const rows=Math.max(1,Math.ceil(Math.sqrt(count*h/(w*3))));
     const cols=Math.ceil(count/rows);
     const dx=Math.min(36,(w-54)/Math.max(1,cols-1)),dy=Math.min(55,(h-40)/Math.max(1,rows-1));
@@ -760,7 +816,8 @@ function paint(){
 }
 new ResizeObserver(paint).observe(canvas);
 canvas.onmousemove=e=>{
-  const i=points.findIndex(([x,y])=>Math.hypot(e.offsetX-x,e.offsetY-y)<=radius+1);
+  const i=cylinder&&$('show3d').checked?cylinder.hitTest(e.offsetX,e.offsetY):
+    points.findIndex(([x,y])=>Math.hypot(e.offsetX-x,e.offsetY-y)<=radius+1);
   $('tip').hidden=i<0;
   if(i>=0){
     $('tip').textContent='#'+i+' · '+(pixels[i]||'#000000');
@@ -879,26 +936,41 @@ showLoops.onchange=()=>{
   output.classList.toggle('hideLoops',!showLoops.checked);
   if(follow)output.scrollTop=output.scrollHeight;
 };
-$('clearLogs').onclick=()=>output.replaceChildren();
+// Several simulation steps can arrive before the next screen refresh.
+// Update the console and measure its scroll position once per refresh.
+const queuedLogs=document.createDocumentFragment();
+const logLimit=500;
+function clearLogs(){
+  queuedLogs.replaceChildren();
+  output.replaceChildren();
+}
+$('clearLogs').onclick=clearLogs;
+function flushLogs(){
+  if(!queuedLogs.firstChild)return;
+  const follow=atLogEnd();
+  output.append(queuedLogs);
+  while(output.childElementCount>logLimit)output.firstElementChild.remove();
+  if(follow)output.scrollTop=output.scrollHeight;
+}
 function showLogs(frame,lines){
   if(!showLoops.checked&&!lines.length)return;
-  const follow=atLogEnd();
+  if(!queuedLogs.firstChild)requestAnimationFrame(flushLogs);
   if(showLoops.checked){
     const marker=document.createElement('div');
     marker.className='loop';
     marker.textContent='↻ New loop started · frame '+frame;
-    output.append(marker);
+    queuedLogs.append(marker);
   }
   for(const text of lines){
     const row=document.createElement('div');
     row.textContent=text||' ';
-    output.append(row);
+    queuedLogs.append(row);
   }
-  while(output.childElementCount>500)output.firstElementChild.remove();
-  if(follow)output.scrollTop=output.scrollHeight;
+  // Browsers can suspend animation frames in a background tab.
+  while(queuedLogs.childElementCount>logLimit)queuedLogs.firstElementChild.remove();
 }
 function start(){
-  output.replaceChildren();
+  clearLogs();
   schema='';
   stop();$('err').textContent='';
   pixels=[];paint();
@@ -979,7 +1051,10 @@ function library(){
 }
 function canLeave(){return !dirty||confirm('Discard unsaved changes?')}
 function load(p,play=true){
-  if(!play)output.textContent='Try print("Step", frame) in your code.';
+  if(!play){
+    clearLogs();
+    output.textContent='Try print("Step", frame) in your code.';
+  }
   $('off').onclick();current=p;loading=true;
   if(editor)editor.setValue(p.code);else $('source').value=p.code;
   loading=false;
@@ -1052,6 +1127,11 @@ document.addEventListener('keydown',e=>{
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
 load(presets[0],false);
 document.addEventListener('DOMContentLoaded',()=>{
+  if(typeof CylinderPreview!=='undefined'){
+    cylinder=new CylinderPreview($('glow'));
+    $('show3d').disabled=false;
+    updateView();
+  }else $('view3d').title='Place simulator-3d.js next to simulator.html to enable 3D.';
   if(window.CodeMirror){
     editor=CodeMirror.fromTextArea($('source'),{mode:'javascript',lineNumbers:true,lineWrapping:true,indentUnit:2});
     cppEditor=CodeMirror.fromTextArea($('cpp'),{mode:'text/x-c++src',lineNumbers:true,lineWrapping:true,readOnly:true});
