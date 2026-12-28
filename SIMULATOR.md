@@ -38,7 +38,7 @@ Light spreads through the grille and tints the crossbars. LEDs close to a
 crossbar illuminate both neighboring openings. Hover along the center of the
 grille to inspect the index and color of the LED underneath.
 
-- **Bays** sets the number of openings between crossbars (16 by default).
+- **Bays** sets the number of openings between crossbars (24 by default).
 - **View angle** turns the fixture in the horizontal plane.
 - **Elevation** raises the camera. Set it to 90° for a view from above.
 
