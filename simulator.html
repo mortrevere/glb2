@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLB2 · LED Playground</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0e1016;--panel:#171a22;--line:#2c303c;--soft:#a5acc0;--accent:#bcf978}
+body{margin:0;background:var(--bg);color:#eff1f7;font:14px/1.5 system-ui,sans-serif}
+header,footer,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{height:64px;border-bottom:1px solid var(--line);padding:0 24px;background:#13151c}
+strong{font-size:19px;letter-spacing:1px}
+.muted,small{color:var(--soft)}
+.push{margin-left:auto}
+button,input,select{font:inherit;color:inherit;accent-color:var(--accent);min-width:0}
+button,select,input[type=number]{background:#222632;border:1px solid #363b49;border-radius:7px;padding:7px 12px}
+button,input[type=range],input[type=color],select{cursor:pointer}
+button:hover{background:#323847}
+.primary{background:var(--accent);color:#15200d;font-weight:650;border-color:transparent}
+.primary:hover{background:#d6ffac}
+button:disabled{opacity:.42;cursor:default}
+main{display:grid;grid-template-columns:225px minmax(0,1fr);max-width:1700px;margin:auto}
+aside{padding:24px 14px;border-right:1px solid var(--line);min-height:calc(100vh - 64px)}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:1.6px;color:var(--soft);margin:0}
+aside h2{padding:0 10px 12px}
+aside button{display:flex;width:100%;align-items:center;text-align:left;gap:12px;padding:11px 10px;border-color:transparent;background:none;overflow-wrap:anywhere}
+aside button.active{background:#273128;color:var(--accent);border-color:#41533a}
+aside svg{flex:none}
+hr{border:none;border-top:1px solid var(--line);margin:20px 0}
+#newPreset{border:1px dashed #464d60;justify-content:center;margin-top:8px;color:var(--accent)}
+article{padding:22px;min-width:0}
+section,dialog{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.preview{background:radial-gradient(ellipse at center,#171d28,#101219);position:relative}
+.bar,footer{padding:14px 18px}
+footer{border-top:1px solid var(--line);background:var(--panel);gap:7px}
+#status{font:12px monospace;color:var(--soft)}
+#status:before{content:'●';margin-right:8px}
+#status.live{color:var(--accent)}
+input[type=number]{width:75px;padding:4px 6px;font:14px monospace}
+input[type=range]{width:145px;margin:0;height:18px}
+canvas{display:block;width:100%;height:clamp(170px,24vh,300px)}
+#tip{position:absolute;background:black;padding:5px 9px;border-radius:5px;pointer-events:none;font:12px monospace}
+h1{font-size:21px;margin:0;overflow-wrap:anywhere}
+.title{margin:20px 0 14px}
+.lower{display:grid;grid-template-columns:minmax(0,1fr) 285px;gap:16px}
+.editor{display:flex;flex-direction:column}
+.editor .bar,.params .bar{border-bottom:1px solid var(--line);min-height:54px}
+.link{padding:0;background:none;color:var(--accent);border:none;font-size:13px}
+.CodeMirror,textarea{flex:1;background:#12151d;color:#e4e6f0;font:14px/1.75 monospace;min-height:270px;max-height:60vh;width:100%;border:none}
+textarea{padding:15px}
+.CodeMirror .CodeMirror-gutters{background:#12151d;border:none}
+.CodeMirror .CodeMirror-linenumber{color:#666d81;padding:0 12px}
+.CodeMirror .CodeMirror-lines{padding:14px 0}
+.CodeMirror .CodeMirror-cursor{border-color:white}
+.CodeMirror .CodeMirror-selected{background:#37435d!important}
+.cm-s-default .cm-keyword,.cm-s-default .cm-atom{color:#cc9eff}
+.cm-s-default .cm-string{color:#bcf978}
+.cm-s-default .cm-number{color:#ffb881}
+.cm-s-default .cm-def,.cm-s-default .cm-variable-2{color:#85dfff}
+.cm-s-default .cm-comment{color:#9299af}
+#controls{padding:18px;display:grid;gap:20px}
+#controls label{display:flex;align-items:center;gap:9px;flex-wrap:wrap;overflow-wrap:anywhere}
+label input:first-of-type,label select{margin-left:auto}
+#controls input[type=range]{width:100%}
+input[type=color]{padding:0;border:none;background:none;width:46px;height:30px}
+#err,#notice{color:#ffac99;padding:10px 16px;overflow-wrap:anywhere}
+#notice:empty,#err:empty{display:none}
+dialog{max-width:min(660px,94vw);padding:26px;overflow:auto}
+dialog::backdrop{background:#06080ac9}
+code,pre{color:var(--accent);white-space:pre-wrap}
+@media(max-width:980px){main{grid-template-columns:190px minmax(0,1fr)}.lower{display:flex;flex-direction:column-reverse}article{padding:12px}}
+@media(max-width:700px){main{display:block}aside{min-height:0;border:none;padding:12px}aside div{display:flex;overflow:auto}aside button{white-space:nowrap;width:auto}aside hr{margin:8px}aside h2{padding-bottom:3px}aside #newPreset,aside #importBtn{display:inline-flex}header{padding:0 12px}.bar,footer{padding:10px}button{padding:6px 8px}input[type=range]{width:100px}}
+#consoleBar{border-top:1px solid var(--line);min-height:0;padding:9px 18px}
+#logs{height:142px;overflow:auto;background:#101219;padding:8px 16px;font:13px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+#logs .loop{color:#9299af;font-size:12px}
+</style>
+<header>
+<svg width="32" height="32" viewBox="0 0 32 32" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"><path d="M3 14v4M10 6v20M17 11v10M24 3v26M31 14v4"/></svg>
+<strong>GLB2</strong><span class="muted">LED Playground</span>
+<button class="push" id="help">? &nbsp; Reference</button>
+</header>
+<main>
+<aside>
+<h2>Built-in presets</h2><div id="library"></div>
+<hr><h2>My presets</h2><div id="personal"></div>
+<button id="newPreset">＋ New preset</button>
+<button id="importBtn">↑ Import JSON</button><input id="file" type="file" accept=".json" hidden>
+</aside>
+<article>
+<div id="notice" role="alert"></div>
+<section class="preview">
+<div class="row bar"><h2>Strip preview</h2><label class="push" for="lengthSlider">LEDs</label><input id="lengthSlider" type="range" min="1" max="1000" value="240"><input id="lengthBox" aria-label="LED count" type="number" min="1" max="1000" value="240"></div>
+<canvas aria-label="Folded LED strip"></canvas><output id="tip" hidden></output>
+<footer><button id="run" class="primary">▶ &nbsp; Run</button><button id="pause">Ⅱ &nbsp; Pause</button><button id="restart">↻ Restart</button><button id="off">■ &nbsp; Off</button><span class="push" id="status">Off</span></footer>
+</section>
+<div class="row title"><div><h1 id="name"></h1><div id="description" class="muted"></div></div>
+<button class="push" id="save">Save</button><button id="copy">Save as…</button><button id="exportBtn">Export</button><button id="rename">Rename</button><button id="remove">Delete</button></div>
+<div class="lower">
+<section class="editor"><div class="row bar"><h2>JavaScript</h2><small id="dirty"></small><button class="push link" id="reset">Reset code</button></div>
+<textarea id="source" aria-label="JavaScript editor" spellcheck="false"></textarea>
+<div id="err" role="alert"></div>
+<div class="row bar" id="consoleBar"><h2>Console</h2><button class="push link" id="clearLogs">Clear</button></div>
+<div id="logs" tabindex="0" aria-label="Console output">Try print("Step", frame) in your code.</div></section>
+<section class="params"><div class="row bar"><h2>Parameters</h2><button class="link push" id="defaults">Defaults</button></div><div id="controls"></div></section>
+</div>
+</article></main>
+<dialog id="guide"><button class="push" style="float:right" onclick="this.parentNode.close()">Close</button>
+<h1>Writing a preset</h1>
+<p>Your code runs once per step. Try editing Discoball, then use Save as to keep your version. Press Ctrl / Cmd + Enter to restart. Only run code you trust.</p>
+<pre>const color = colorPicker("Color", "#ff0000");
+const speed = slider("Delay", 20, 1, 255);
+fade(40);
+leds[frame % count] = color;
+delay(speed);</pre>
+<h3>Controls</h3>
+<p>Use unique labels at the top of your code. Sliders take a default, minimum, maximum and optional step.</p>
+<pre>const size = slider("Size", 2, 1, 10);
+const reverse = toggle("Reverse", false);
+const mode = select("Mode", ["Left", "Right"]);</pre>
+<h3>Console</h3>
+<p>Each loop runs your code once. Try <code>print("Step", frame, "First LED", leds[0]);</code> to see values below the editor. Pause to read the latest output.</p>
+<h3>Drawing</h3>
+<p>Assign colors to <code>leds[0]</code> through <code>leds[count - 1]</code>. Use <code>wrap(i)</code> to loop around, <code>randomIndex()</code> for a random LED or <code>random(min, max)</code> for an integer below max.</p>
+<p>Use hex colors, <code>RED</code>, <code>WHITE</code>, <code>rgb(255, 0, 0)</code> or <code>hsv(180, 100, 100)</code> (degrees and percentages). <code>fill(color)</code> paints everything. <code>clear()</code> turns everything off. <code>fade(0)</code> changes nothing and <code>fade(255)</code> clears.</p>
+<p><code>frame</code> starts at zero. <code>time</code> counts simulated milliseconds. <code>delay(ms)</code> sets the duration of this step. LEDs and <code>state</code> persist between steps. Try <code>state.x = (state.x ?? 0) + 1;</code></p>
+<p>Save stores presets in this browser. Export a file to share or back up your work. Strobe and Rencontre include flashes.</p>
+</dialog>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const colorLine = 'const color = colorPicker("Color", "#ff0000");';
+const motion = (ms,fade) => colorLine + '\nconst speed = slider("Delay (ms)", '+ms+', 1, 255);\nconst amount = slider("Fade", '+fade+', 0, 255);\n\n';
+const presets = [
+ ['Full color','Light the whole strip.',colorLine+'\n\nfill(color);'],
+ ['Discoball','Scatter sparks that slowly fade away.',motion(10,50)+`fade(amount);
+leds[randomIndex()] = color;
+delay(speed);`],
+ ['Double twister','Two trails travel down opposite halves.',motion(5,50)+`fade(amount);
+// Move one LED every two steps.
+const step = Math.floor((frame % count) / 2);
+leds[count - 1 - step] = color;
+leds[Math.floor(count / 2) - step] = color;
+delay(speed);`],
+ ['Column rotate','Moving stripes with a sweeping highlight.',motion(40,150)+`fade(amount);
+for (let i = 0; i < count; i++) {
+  if ((i + frame) % 7 === 0) leds[i] = color;
+}
+const step = Math.floor((frame % count) / 2);
+leds[count - 1 - step] = color;
+delay(speed);`],
+ ['Tension','Relight the strip as random LEDs drop out.',`${colorLine}
+const interval = slider("Refresh every (steps)", 10, 1, 255);
+const speed = slider("Drop delay (ms)", 10, 1, 255);
+
+if (frame % interval === 0) {
+  fill(color);
+  delay(100);
+} else {
+  leds[randomIndex()] = BLACK;
+  delay(speed);
+}`],
+ ['Rencontre','Two waves meet in a white flash. Contains flashes.',`${colorLine}
+const speed = slider("Delay (ms)", 100, 1, 1000);
+const flash = slider("Flash (ms)", 100, 0, 255);
+
+const half = Math.ceil(count / 2);
+const step = frame % (half + 2);
+delay(speed);
+if (step < half) {
+  leds[step] = color;
+  leds[count - 1 - step] = color;
+} else if (step === half) {
+  fill(WHITE);
+  delay(flash);
+} else {
+  clear();
+}`],
+ ['Strobe','Flashing lights · alternates color and darkness.',`${colorLine}
+const on = slider("On (ms)", 100, 10, 1000);
+const off = slider("Off (ms)", 100, 10, 1000);
+
+if (frame % 2 === 0) {
+  fill(color);
+  delay(on);
+} else {
+  clear();
+  delay(off);
+}`],
+ ['Blackout','Turn off every LED.','clear();']
+].map(([name,description,code])=>({name,description,code,values:{}}));
+// Each restart gets its own worker and persistent LED buffer.
+function engine(){
+  let count, leds, execute, controls, values, duration, frame=0, time=0;
+  const state={}, BLACK='#000000';
+  const clamp=(n,max)=>Math.min(max,Math.max(0,n));
+  const rgb=(...channels)=>'#'+channels.map(n=>Math.round(clamp(n,255)).toString(16).padStart(2,'0')).join('');
+  function hsv(h,s,v){
+    const channel=n=>{
+      const k=(n+((h%360)+360)%360/60)%6;
+      return 255*clamp(v,100)/100*(1-clamp(s,100)/100*clamp(Math.min(k,4-k),1));
+    };
+    return rgb(channel(5),channel(3),channel(1));
+  }
+  function control(type,label,initial,extra={},valid=()=>true){
+    if(typeof label!=='string'||!label.trim()||Object.hasOwn(controls,label)) throw Error('Use a unique, nonempty control label: '+label);
+    if(!valid(initial)) throw Error('Invalid default for '+label);
+    const value=Object.hasOwn(values,label)&&valid(values[label])?values[label]:initial;
+    controls[label]={type,label,value,...extra};
+    return value;
+  }
+  const hex=v=>typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v);
+  let logs=[];
+  function describe(value){
+    if(value instanceof Error)return String(value);
+    if(value===null||typeof value!=='object')return String(value);
+    const seen=new WeakSet();
+    return JSON.stringify(value,(_,v)=>{
+      if(v&&typeof v==='object'){
+        if(seen.has(v))return '[Repeated reference]';
+        seen.add(v);
+      }
+      if(v instanceof Map)return [...v];
+      if(v instanceof Set)return [...v];
+      if(typeof v==='number'&&!Number.isFinite(v))return String(v);
+      return ['undefined','bigint','function','symbol'].includes(typeof v)?String(v):v;
+    });
+  }
+  const api={
+    print(...args){
+      if(logs.length===100)logs.push('… Output limit reached for this loop');
+      if(logs.length>=100)return;
+      const text=args.map(v=>{
+        try{return describe(v)}catch{return '[Cannot display value]'}
+      }).join(' ');
+      logs.push(text.length>4096?text.slice(0,4096)+'…':text);
+    },
+    BLACK,WHITE:'#ffffff',RED:'#ff0000',GREEN:'#00ff00',BLUE:'#0000ff',YELLOW:'#ff7f00',ORANGE:'#ff2500',CYAN:'#00ffff',PURPLE:'#ff00ff',PINK:'#ff3232',
+    state,rgb,hsv,
+    slider:(label,d,min,max,step=1)=>control('number',label,d,{min,max,step},v=>[min,max,step,v].every(Number.isFinite)&&step>0&&v>=min&&v<=max),
+    colorPicker:(label,d)=>control('color',label,d,{},hex),
+    toggle:(label,d)=>control('checkbox',label,d,{},v=>typeof v==='boolean'),
+    select:(label,options)=>control('select',label,options[0],{options},v=>Array.isArray(options)&&options.every(o=>typeof o==='string')&&options.includes(v)),
+    randomIndex:()=>Math.floor(Math.random()*count),
+    random:(min,max)=>Math.floor(min+Math.random()*(max-min)),
+    wrap:i=>((i%count)+count)%count,
+    fill:c=>leds.fill(c),
+    clear:()=>leds.fill(BLACK),
+    fade:amount=>{
+      const scale=(255-clamp(amount,255))/255;
+      for(let i=0;i<count;i++){
+        const c=leds[i];
+        if(c!==BLACK) leds[i]=rgb(...[1,3,5].map(j=>Math.floor(parseInt(c.slice(j,j+2),16)*scale)));
+      }
+    },
+    delay:ms=>{
+      if(!Number.isFinite(ms)||ms<0) throw Error('Delay must be a nonnegative number');
+      duration=ms;
+    }
+  };
+  self.onmessage=({data})=>{
+    try{
+      if(data.code!==undefined){
+        count=data.count;
+        leds=Array(count).fill(BLACK);
+        execute=new Function(...Object.keys(api),'count','leds','frame','time','"use strict";\n'+data.code+'\n//# sourceURL=preset.js');
+      }
+      values=data.values;
+      controls=Object.create(null);
+      logs=[];
+      duration=1000/60;
+      execute(...Object.values(api),count,leds,frame,time);
+      if(leds.length!==count||Object.keys(leds).length!==count) throw Error('LED index outside strip. Use wrap(index).');
+      for(let i=0;i<count;i++) if(!hex(leds[i])) throw Error('Invalid color at LED '+i+' — use #rrggbb or rgb().');
+      postMessage({leds,controls,duration,logs,frame});
+      frame++;
+      time+=duration;
+    }catch(error){
+      const line=error?.stack?.match(/preset\.js:(\d+)/);
+      postMessage({logs,frame,error:(line?'Line '+(line[1]-3)+' · ':'')+String(error)});
+    }
+  };
+}
+const workerURL=URL.createObjectURL(new Blob(['('+engine.toString()+')()'],{type:'text/javascript'}));
+let count=240, pixels=[], points=[], radius, paintPending=false;
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+function paint(){
+  if(paintPending)return;
+  paintPending=true;
+  requestAnimationFrame(()=>{
+    paintPending=false;
+    const w=canvas.clientWidth,h=canvas.clientHeight,dpr=devicePixelRatio;
+    if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+      canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+    }
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,w,h);
+    const rows=Math.max(1,Math.ceil(Math.sqrt(count*h/(w*3))));
+    const cols=Math.ceil(count/rows);
+    const dx=Math.min(36,(w-54)/Math.max(1,cols-1)),dy=Math.min(55,(h-40)/Math.max(1,rows-1));
+    radius=Math.min(10,dx*.35,dy*.36);
+    points=[];
+    ctx.beginPath();
+    for(let i=0;i<count;i++){
+      const row=Math.floor(i/cols), col=row%2?cols-1-i%cols:i%cols;
+      const x=w/2+(col-(cols-1)/2)*dx,y=h/2+(row-(rows-1)/2)*dy;
+      points.push([x,y]);
+      if(i&&i%cols===0){
+        const bend=(row%2?1:-1)*Math.min(24,dy*.6);
+        ctx.bezierCurveTo(x+bend,y-dy,x+bend,y,x,y);
+      }else ctx.lineTo(x,y);
+    }
+    ctx.lineWidth=Math.max(2,radius*.7);ctx.strokeStyle='#303645';ctx.stroke();
+    points.forEach(([x,y],i)=>{
+      const c=pixels[i]||'#000000', on=c!=='#000000';
+      if(on){
+        const glow=ctx.createRadialGradient(x,y,0,x,y,4*radius);
+        glow.addColorStop(0,c+'bb');glow.addColorStop(1,c+'00');
+        ctx.fillStyle=glow;ctx.fillRect(x-4*radius,y-4*radius,8*radius,8*radius);
+      }
+      ctx.fillStyle=on?c:'#333b4c';ctx.beginPath();ctx.arc(x,y,radius,0,2*Math.PI);ctx.fill();
+      ctx.lineWidth=1;ctx.strokeStyle=on?'#ffffff42':'#515a6d';ctx.stroke();
+    });
+  });
+}
+new ResizeObserver(paint).observe(canvas);
+canvas.onmousemove=e=>{
+  const i=points.findIndex(([x,y])=>Math.hypot(e.offsetX-x,e.offsetY-y)<=radius+1);
+  $('tip').hidden=i<0;
+  if(i>=0){
+    $('tip').textContent='#'+i+' · '+(pixels[i]||'#000000');
+    $('tip').style.left=Math.min(e.offsetX,canvas.clientWidth-140)+'px';
+    $('tip').style.top=(canvas.offsetTop+e.offsetY-35)+'px';
+  }
+};
+canvas.onmouseleave=()=>$('tip').hidden=true;
+
+let editor,worker,timer,watchdog,debounce,playing=false,busy=false,values={},schema='',current,dirty=false,loading=false;
+const code=()=>editor?editor.getValue():$('source').value;
+function mark(changed=true){
+  dirty=changed;
+  $('dirty').textContent=dirty?'• Unsaved':'';
+}
+function renderControls(controls){
+  const defs=Object.values(controls);
+  const signature=JSON.stringify(defs.map(({value,...def})=>def));
+  if(signature===schema)return;
+  schema=signature;
+  const panel=$('controls');
+  panel.replaceChildren();
+  if(!defs.length)panel.textContent='No parameters in this preset.';
+  const active=Object.create(null);
+  for(const {label,type,value,min,max,step,options} of defs){
+    const row=document.createElement('label');
+    row.textContent=label;
+    const input=document.createElement(type==='select'?'select':'input');
+    row.append(input);
+    if(options)for(const option of options)input.add(new Option(option,option));
+    else input.type=type;
+    const key=type==='checkbox'?'checked':'value';
+    let range;
+    if(type==='number'){
+      Object.assign(input,{min,max,step});
+      range=input.cloneNode();
+      range.type='range';
+      range.value=value;
+      range.setAttribute('aria-label',label);
+      range.oninput=()=>{input.value=range.value;input.oninput()};
+      row.append(range);
+      input.onchange=()=>input.value=values[label];
+    }
+    input[key]=value;
+    active[label]=value;
+    input.oninput=()=>{
+      if(range&&(!input.value||!input.validity.valid))return;
+      values[label]=range?Number(input.value):input[key];
+      if(range)range.value=input.value;
+      mark();
+    };
+    panel.append(row);
+  }
+  values=active;
+}
+function setPlayback(s){
+  playing=s==='Running';
+  $('status').textContent=s;
+  $('status').classList.toggle('live',playing);
+  $('pause').disabled=!playing;
+  $('run').disabled=playing;
+}
+function stop(message='Off'){
+  clearTimeout(timer);clearTimeout(watchdog);clearTimeout(debounce);debounce=null;
+  worker?.terminate();worker=null;busy=false;
+  setPlayback(message);
+}
+function fail(error){
+  stop('Error');$('err').textContent=error;
+}
+function tick(init={}){
+  if(!playing||busy)return;
+  busy=true;
+  watchdog=setTimeout(()=>fail('Step timed out. Check for an endless loop.'),1500);
+  worker.postMessage({...init,values});
+}
+const output=$('logs');
+$('clearLogs').onclick=()=>output.replaceChildren();
+function showLogs(frame,lines){
+  const follow=output.scrollHeight-output.scrollTop-output.clientHeight<5;
+  const marker=document.createElement('div');
+  marker.className='loop';
+  marker.textContent='↻ New loop started · frame '+frame;
+  output.append(marker);
+  for(const text of lines){
+    const row=document.createElement('div');
+    row.textContent=text||' ';
+    output.append(row);
+  }
+  while(output.childElementCount>500)output.firstElementChild.remove();
+  if(follow)output.scrollTop=output.scrollHeight;
+}
+function start(){
+  output.replaceChildren();
+  schema='';
+  stop();$('err').textContent='';
+  pixels=[];paint();
+  worker=new Worker(workerURL);
+  worker.onerror=e=>fail(e.message||'Worker failed');
+  worker.onmessage=({data})=>{
+    clearTimeout(watchdog);busy=false;
+    showLogs(data.frame,data.logs);
+    if(data.error)return fail(data.error);
+    pixels=data.leds;paint();
+    renderControls(data.controls);
+    if(playing)timer=setTimeout(()=>tick(),data.duration);
+  };
+  setPlayback('Running');
+  tick({code:code(),count});
+}
+$('run').onclick=()=>{if(!worker)return start();setPlayback('Running');tick()};
+$('pause').onclick=()=>{clearTimeout(timer);setPlayback('Paused')};
+$('restart').onclick=start;
+$('off').onclick=()=>{stop();pixels=[];paint()};
+$('defaults').onclick=()=>{values={};schema='';mark();if(worker)start();else $('controls').textContent="Run to load controls."};
+function resize(n){
+  count=Math.max(1,Math.min(1000,Math.round(n)||1));
+  $('lengthBox').value=$('lengthSlider').value=count;
+  if(playing)start();else $('off').onclick();
+}
+$('lengthSlider').oninput=e=>resize(+e.target.value);
+$('lengthBox').onchange=e=>resize(+e.target.value);
+const storageKey='glb2.presets.v1';
+let saved=[],locked=false;
+function valid(p){
+  return p&&typeof p.name==='string'&&p.name.trim()&&typeof p.code==='string'&&p.values&&typeof p.values==='object'&&!Array.isArray(p.values);
+}
+try{
+  const list=JSON.parse(localStorage.getItem(storageKey)||'[]');
+  if(!Array.isArray(list)||!list.every(valid))throw Error();
+  saved=list;
+}catch{
+  locked=true;$('notice').textContent='Local storage unavailable or invalid. Changes are temporary. Export your work.';
+}
+function persist(){
+  if(!locked)try{localStorage.setItem(storageKey,JSON.stringify(saved))}
+  catch{$('notice').textContent='Could not save locally. Export your work before leaving.'}
+}
+const blank={name:'New preset',code:colorLine+'\n\n// Try changing the color or position.\nclear();\nleds[frame % count] = color;\ndelay(30);',values:{}};
+const icons=['#a6f77a','#ff96e1','#a592ff','#82daff','#ffc278','#64e3c9','#ff9079','#677182'];
+function library(){
+  for(const [list,id] of [[presets,'library'],[saved,'personal']]){
+    const panel=$(id);panel.replaceChildren();
+    list.forEach((p,i)=>{
+      const btn=document.createElement('button');
+      if(p===current)btn.className='active';
+      const index=list===saved?8:i;
+      const masks=[511,341,238,365,381,273,186,511,170];
+      btn.innerHTML='<svg width="20" height="20" viewBox="0 0 20 20" fill="'+(icons[index]||'#bcf978')+'">'+
+        Array.from({length:9},(_,j)=>'<circle cx="'+(4+j%3*6)+'" cy="'+(4+Math.floor(j/3)*6)+'" r="2" opacity="'+((masks[index]>>j)&1?1:.18)+'"/>').join('')+'</svg>';
+      btn.append(p.name);
+      if(p===presets[5]||p===presets[6]){
+        btn.title='Contains flashing lights';
+        btn.setAttribute('aria-label',p.name+' — contains flashing lights');
+        const warning=document.createElement('span');
+        warning.className='push muted';
+        warning.textContent='⚠';
+        btn.append(warning);
+      }
+      btn.onclick=()=>{if(canLeave())load(p)};
+      panel.append(btn);
+    });
+  }
+  $('name').textContent=current.name;
+  $('description').textContent=current.description||'Custom JavaScript preset';
+  $('rename').hidden=$('remove').hidden=!saved.includes(current);
+}
+function canLeave(){return !dirty||confirm('Discard unsaved changes?')}
+function load(p,play=true){
+  if(!play)output.textContent='Try print("Step", frame) in your code.';
+  $('off').onclick();current=p;loading=true;
+  if(editor)editor.setValue(p.code);else $('source').value=p.code;
+  loading=false;
+  values={...p.values};schema='';
+  $('controls').textContent=play?'Loading…':'Run to load controls.';
+  $('err').textContent='';
+  mark(false);library();
+  if(play)start();
+}
+function snapshot(name){return {name,code:code(),values:{...values}}}
+function askName(initial,except){
+  const n=prompt('Preset name',initial)?.trim();
+  if(n&&[...saved,...presets].some(p=>p!==except&&p.name.toLowerCase()===n.toLowerCase())){
+    alert('That name is already in use.');return;
+  }
+  return n;
+}
+function saveAs(){
+  const name=askName(current===blank?'':current.name+' copy');
+  if(!name)return;
+  current=snapshot(name);saved.push(current);persist();library();mark(false);
+}
+$('save').onclick=()=>{
+  if(!saved.includes(current))return saveAs();
+  Object.assign(current,snapshot(current.name));persist();mark(false);
+};
+$('copy').onclick=saveAs;
+$('rename').onclick=()=>{
+  const n=askName(current.name,current);
+  if(n){current.name=n;persist();library()}
+};
+$('remove').onclick=()=>{
+  if(confirm('Delete '+current.name+' and any edits?')){
+    saved.splice(saved.indexOf(current),1);persist();load(presets[0],false);
+  }
+};
+$('newPreset').onclick=()=>{if(canLeave())load(blank)};
+$('reset').onclick=()=>{if(canLeave())load(current,!!worker)};
+$('exportBtn').onclick=()=>{
+  const a=document.createElement('a');
+  a.download=current.name+'.json';
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({version:1,...snapshot(current.name)},null,2)],{type:'application/json'}));
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('importBtn').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  try{
+    const p=JSON.parse(await file.text());
+    if(p.version!==1||!valid(p))throw Error();
+    if(!canLeave())return;
+    load({name:p.name,code:p.code,values:p.values},false);
+    mark();$('description').textContent='Imported code · Review before running. Only run code you trust.';
+  }catch{alert('Expected a GLB2 version 1 JSON preset.')}
+};
+$('help').onclick=()=>$('guide').showModal();
+function changed(){
+  if(loading)return;
+  mark();
+  if(worker||debounce||$('status').textContent==='Error'){
+    stop('Editing');
+    debounce=setTimeout(start,400);
+  }
+}
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();start()}
+});
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=true}});
+load(presets[0],false);
+document.addEventListener('DOMContentLoaded',()=>{
+  if(window.CodeMirror){
+    editor=CodeMirror.fromTextArea($('source'),{mode:'javascript',lineNumbers:true,lineWrapping:true,indentUnit:2});
+    editor.on('changes',changed);
+  }else $('source').oninput=changed;
+});
+</script>
+</html>
